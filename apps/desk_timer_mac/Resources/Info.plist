@@ -37,7 +37,7 @@
   <key>LSUIElement</key>
   <true/>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Desk Timer reads today's meetings to show them on your timer. Only busy half hours are sent.</string>
+  <string>Desk Timer reads today's meetings to show them on your timer. Only their start and end times are sent.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Desk Timer looks for your timer on the local network to send it your meetings.</string>
   <key>NSBonjourServices</key>

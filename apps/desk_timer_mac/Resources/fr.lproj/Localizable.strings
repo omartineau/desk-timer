@@ -11,7 +11,7 @@
 "No answer from the timer. Try again." = "Le minuteur n'a pas répondu. Réessayez.";
 "No timer found on this network. Check that it is on the same Wi-Fi as this Mac." = "Aucun minuteur sur ce réseau. Vérifiez qu'il est sur le même Wi-Fi que ce Mac.";
 "Not paired yet" = "Pas encore appairé";
-"Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "Seules les demi-heures occupées de 8 h à 20 h sont envoyées, chiffrées avec une clé partagée uniquement avec votre minuteur. Ni titre, ni nom, ni participant. Rien sur ce Mac n'écoute le réseau.";
+"Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "Seules les heures de début et de fin de vos rendez-vous de 8 h à 20 h sont envoyées, chiffrées avec une clé partagée uniquement avec votre minuteur. Ni titre, ni nom, ni participant. Rien sur ce Mac n'écoute le réseau.";
 "Open System Settings" = "Ouvrir Réglages Système";
 "Open at login" = "Ouvrir au démarrage";
 "Pair" = "Appairer";

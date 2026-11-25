@@ -18,7 +18,7 @@ sketch_dir="$work_root/firmware/desk_timer"
 fqbn='esp32:esp32:esp32s3:FlashSize=32M,PSRAM=opi,FlashMode=qio,PartitionScheme=app5M_little24M_32MB,USBMode=hwcdc,CDCOnBoot=cdc'
 
 if [[ ! -f "$config_file" || ! -d "$libraries_dir" ]]; then
-  echo "Environnement absent. Lancez d'abord ./scripts/bootstrap.sh" >&2
+  echo "Build environment missing. Run ./scripts/bootstrap.sh first." >&2
   exit 1
 fi
 
@@ -28,7 +28,9 @@ if [[ ! -f "$sketch_dir/chimes.h" || "$work_root/tools/desk_timer_chimes.py" -nt
 fi
 
 # LVGL lit la configuration du minuteur, pas celle partagée des exemples Waveshare.
-lv_conf="-DLV_CONF_PATH=$sketch_dir/lv_conf.h"
+# Entre guillemets : arduino-cli découpe ces options sur les espaces, et un chemin de dépôt qui en
+# contient serait coupé en deux.
+lv_conf="\"-DLV_CONF_PATH=$sketch_dir/lv_conf.h\""
 
 mkdir -p "$output_dir" "$build_dir"
 arduino-cli compile \
@@ -43,5 +45,5 @@ arduino-cli compile \
   ${upload[@]+"${upload[@]}"} \
   "$sketch_dir"
 if [[ -n "$serial_port" ]]; then
-  echo "Minuteur flashé sur $serial_port. Réglages, Wi-Fi et clips de la carte laissés en place."
+  echo "Timer flashed on $serial_port. Wi-Fi, settings and pairing are kept on the board."
 fi

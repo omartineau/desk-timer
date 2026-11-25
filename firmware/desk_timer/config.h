@@ -27,7 +27,7 @@ enum class Lang : uint8_t { Fr, En, Es, Pt, Zh, Ja };
 constexpr int kLangCount = 6;
 
 struct Settings {
-  char name[24] = "Olivier";
+  char name[24] = "";       // prénom du bonjour ; vide : « Bonjour » seul
   uint16_t checkin = 9 * 60;  // minutes depuis minuit
   uint16_t amFrom = 9 * 60 + 30, amTo = 11 * 60, pmFrom = 14 * 60 + 30, pmTo = 16 * 60;
   uint8_t lead = 5;
@@ -45,17 +45,24 @@ struct Settings {
   uint8_t brightness = 230; // luminosité de jour, 0 à 255
   Hand hand = Hand::Digital;
   char bridge[64] = "";     // inutilisé depuis l'app Mac ; gardé pour lire les réglages enregistrés
-  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
-  // Baisse de luminosité la nuit, légère par défaut : l'écran reste lisible.
-  uint8_t nightBrightness = 120;
-  uint16_t nightFrom = 22 * 60, nightTo = 7 * 60;
+  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";  // règle POSIX, choisie sur la page de réglages
+  // Nuit : de la fin de la journée au matin, l'écran passe en veille et baisse sa luminosité.
+  uint8_t nightBrightness = 50;
+  uint16_t nightFrom = 20 * 60, nightTo = 7 * 60;
   // Les champs ajoutés se placent ici, à la fin : les réglages déjà enregistrés restent lisibles.
-  Lang lang = Lang::Fr;
+  Lang lang = Lang::En;  // anglais au premier démarrage ; une carte déjà réglée garde sa langue
 };
 
 extern Settings cfg;
 void loadSettings();
 void saveSettings();
+
+// La nuit va de nightFrom à nightTo (minutes depuis minuit) et peut passer minuit.
+inline bool isNight(int m) {
+  const int from = cfg.nightFrom, to = cfg.nightTo;
+  if (from == to) return false;
+  return from > to ? (m >= from || m < to) : (m >= from && m < to);
+}
 
 // Texte dans la langue choisie. Chaque libellé est écrit en français et en anglais là où il sert ;
 // l'espagnol, le portugais, le chinois et le japonais viennent de la table d'i18n.cpp, retrouvés

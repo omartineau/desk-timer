@@ -2,7 +2,7 @@
 //
 // - Wi-Fi : WiFiManager ouvre un point d'accès « Minuteur-XXXX » tant qu'aucun réseau n'est
 //   enregistré ; la page qui s'ouvre sur le téléphone permet de choisir le réseau du bureau.
-// - Heure : NTP, fuseau de Paris par défaut.
+// - Heure : NTP ; fuseau choisi sur la page de réglages (Paris par défaut).
 // - Agenda : la carte s'annonce en Bonjour (_desktimer._tcp). L'app Mac appairée lui envoie les
 //   créneaux occupés du jour, chiffrés ; la carte n'interroge rien et le Mac n'écoute rien.
 // - Réglages : page web sur http://minuteur.local/ (ou l'adresse IP de la carte).
@@ -44,7 +44,37 @@ String jsonString(const String &body, const char *key) {
   const int colon = body.indexOf(':', k);
   const int q1 = body.indexOf('"', colon + 1);
   const int q2 = body.indexOf('"', q1 + 1);
-  return (colon < 0 || q1 < 0 || q2 < 0) ? "" : body.substring(q1 + 1, q2);
+  if (colon < 0 || q1 < 0 || q2 < 0) return "";
+  // Les encodeurs JSON peuvent écrire « / » sous la forme « \/ » (celui d'Apple le fait) : on le
+  // ramène à « / », sans quoi une clé publique en base64 serait refusée.
+  String v = body.substring(q1 + 1, q2);
+  v.replace("\\/", "/");
+  return v;
+}
+
+// Texte inséré dans la page de réglages : échappé, pour qu'un prénom ou un nom de Mac ne puisse
+// pas y injecter de balises.
+String html(const String &s) {
+  String out;
+  out.reserve(s.length());
+  for (char c : s) {
+    switch (c) {
+      case '&': out += "&amp;"; break;
+      case '<': out += "&lt;"; break;
+      case '>': out += "&gt;"; break;
+      case '"': out += "&quot;"; break;
+      case '\'': out += "&#39;"; break;
+      default: out += c;
+    }
+  }
+  return out;
+}
+
+// Une page ouverte sur un autre site ne doit pas pouvoir modifier les réglages ni oublier le Mac
+// par un formulaire caché : le navigateur envoie alors l'en-tête Origin d'un autre hôte.
+bool sameOrigin() {
+  const String origin = server.header("Origin");
+  return origin.isEmpty() || origin == String("http://") + server.hostHeader();
 }
 
 bool decodeKey(const String &b64, uint8_t out[32]) {
@@ -89,7 +119,8 @@ void handlePairStatus() {
   sendJson(200, String("{\"state\":\"") + kStates[(int)pairingState(clientPub)] + "\"}");
 }
 
-// Agenda chiffré : {"date":"2026-11-25","slots":"…24 lettres…","events":3,"ts":…}
+// Agenda chiffré : {"date":"2026-11-25","slots":"…24 lettres…","meetings":"660-720,720-780",
+// "events":3,"ts":…}
 void handleAgenda() {
   String plain;
   switch (openAgenda(server.arg("plain"), plain)) {
@@ -107,15 +138,105 @@ void handleAgenda() {
   if (jsonString(plain, "date") != today || slots.length() != kSlots) return sendJson(409, "{\"error\":\"date\"}");
   const int k = plain.indexOf("\"events\"");
   const int events = k < 0 ? 0 : atoi(plain.c_str() + plain.indexOf(':', k) + 1);
-  uiApplyAgenda(slots.c_str(), events);
+  uiApplyAgenda(slots.c_str(), events, jsonString(plain, "meetings").c_str());
   sendJson(200, "{\"ok\":true}");
 }
 
 void handleUnpair() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "Forbidden");
   unpair();
   MDNS.addServiceTxt("desktimer", "tcp", "paired", "0");
   server.sendHeader("Location", "/");
   server.send(303);
+}
+
+// --- Fuseaux horaires ------------------------------------------------------------------------
+
+// Fuseaux proposés sur la page de réglages. La carte attend une règle POSIX (décalage et dates du
+// changement d'heure) ; les noms IANA servent à reconnaître le fuseau du navigateur, qui le donne
+// sous cette forme. Le premier nom est celui affiché.
+struct Zone {
+  const char *iana;  // noms IANA, séparés par des espaces
+  const char *posix;
+};
+const Zone kZones[] = {
+    {"Pacific/Honolulu", "HST10"},
+    {"America/Anchorage America/Juneau", "AKST9AKDT,M3.2.0,M11.1.0"},
+    {"America/Los_Angeles America/Tijuana", "PST8PDT,M3.2.0,M11.1.0"},
+    {"America/Phoenix", "MST7"},
+    {"America/Denver America/Boise", "MST7MDT,M3.2.0,M11.1.0"},
+    {"America/Chicago", "CST6CDT,M3.2.0,M11.1.0"},
+    {"America/Mexico_City America/Guatemala America/Costa_Rica", "CST6"},
+    {"America/New_York America/Toronto America/Detroit America/Montreal", "EST5EDT,M3.2.0,M11.1.0"},
+    {"America/Bogota America/Lima America/Panama", "<-05>5"},
+    {"America/Halifax", "AST4ADT,M3.2.0,M11.1.0"},
+    {"America/Caracas America/La_Paz", "<-04>4"},
+    {"America/Santiago", "<-04>4<-03>,M9.1.6/24,M4.1.6/24"},
+    {"America/St_Johns", "NST3:30NDT,M3.2.0,M11.1.0"},
+    {"America/Sao_Paulo America/Argentina/Buenos_Aires America/Buenos_Aires America/Montevideo", "<-03>3"},
+    {"Atlantic/Reykjavik Africa/Abidjan Africa/Dakar UTC Etc/UTC", "GMT0"},
+    {"Europe/London", "GMT0BST,M3.5.0/1,M10.5.0"},
+    {"Europe/Dublin", "GMT0IST,M3.5.0/1,M10.5.0"},
+    {"Europe/Lisbon Atlantic/Canary Atlantic/Madeira", "WET0WEST,M3.5.0/1,M10.5.0"},
+    {"Africa/Lagos Africa/Algiers Africa/Tunis", "WAT-1"},
+    {"Europe/Paris Europe/Berlin Europe/Madrid Europe/Rome Europe/Brussels Europe/Amsterdam Europe/Zurich "
+     "Europe/Vienna Europe/Stockholm Europe/Oslo Europe/Copenhagen Europe/Warsaw Europe/Prague Europe/Budapest "
+     "Europe/Belgrade Europe/Luxembourg Europe/Monaco",
+     "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Africa/Johannesburg Africa/Maputo", "SAST-2"},
+    {"Africa/Cairo", "EET-2EEST,M4.5.5/0,M10.5.4/24"},
+    {"Europe/Athens Europe/Helsinki Europe/Kiev Europe/Kyiv Europe/Bucharest Europe/Sofia Europe/Riga "
+     "Europe/Vilnius Europe/Tallinn",
+     "EET-2EEST,M3.5.0/3,M10.5.0/4"},
+    {"Asia/Jerusalem Asia/Tel_Aviv", "IST-2IDT,M3.4.4/26,M10.5.0"},
+    {"Europe/Istanbul Asia/Riyadh Asia/Qatar Asia/Baghdad", "<+03>-3"},
+    {"Europe/Moscow", "MSK-3"},
+    {"Africa/Nairobi", "EAT-3"},
+    {"Asia/Dubai Asia/Muscat", "<+04>-4"},
+    {"Asia/Karachi", "PKT-5"},
+    {"Asia/Kolkata Asia/Calcutta", "IST-5:30"},
+    {"Asia/Bangkok Asia/Ho_Chi_Minh Asia/Saigon", "<+07>-7"},
+    {"Asia/Jakarta", "WIB-7"},
+    {"Asia/Shanghai Asia/Chongqing Asia/Taipei", "CST-8"},
+    {"Asia/Hong_Kong", "HKT-8"},
+    {"Asia/Singapore Asia/Kuala_Lumpur", "<+08>-8"},
+    {"Asia/Manila", "PST-8"},
+    {"Australia/Perth", "AWST-8"},
+    {"Asia/Tokyo", "JST-9"},
+    {"Asia/Seoul", "KST-9"},
+    {"Australia/Adelaide", "ACST-9:30ACDT,M10.1.0,M4.1.0/3"},
+    {"Australia/Brisbane", "AEST-10"},
+    {"Australia/Sydney Australia/Melbourne Australia/Canberra Australia/Hobart", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
+    {"Pacific/Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3"},
+};
+
+// Nom affiché d'un fuseau : le premier nom IANA, « / » et « _ » lisibles.
+String zoneLabel(const Zone &z) {
+  String s(z.iana);
+  const int sp = s.indexOf(' ');
+  if (sp > 0) s = s.substring(0, sp);
+  s.replace("_", " ");
+  s.replace("/", " / ");
+  return s;
+}
+
+void applyTimeZone() {
+  setenv("TZ", cfg.tz, 1);
+  tzset();
+}
+
+String zoneSelect() {
+  String s = "<select name=tz id=tz>";
+  bool known = false;
+  for (const Zone &z : kZones) {
+    const bool sel = strcmp(z.posix, cfg.tz) == 0 && !known;
+    known |= sel;
+    s += String("<option value=\"") + z.posix + "\" data-z=\"" + z.iana + "\"" + (sel ? " selected" : "") + ">" +
+         zoneLabel(z) + "</option>";
+  }
+  // Règle enregistrée hors de la liste : on la garde, proposée telle quelle.
+  if (!known) s += String("<option value=\"") + html(cfg.tz) + "\" selected>" + html(cfg.tz) + "</option>";
+  return s + "</select>";
 }
 
 // --- Page de réglages ----------------------------------------------------------------------
@@ -127,7 +248,16 @@ String hhmm(uint16_t m) {
 }
 uint16_t parseHhmm(const String &s, uint16_t fallback) {
   const int c = s.indexOf(':');
-  return c < 0 ? fallback : (uint16_t)(s.substring(0, c).toInt() * 60 + s.substring(c + 1).toInt());
+  if (c < 0) return fallback;
+  const long h = s.substring(0, c).toInt(), m = s.substring(c + 1).toInt();
+  return (h < 0 || h > 23 || m < 0 || m > 59) ? fallback : (uint16_t)(h * 60 + m);
+}
+// Couleur « #rrggbb » du formulaire ; toute autre forme garde la valeur actuelle.
+uint32_t parseColor(const String &s, uint32_t fallback) {
+  if (s.length() != 7 || s[0] != '#') return fallback;
+  char *end;
+  const uint32_t v = strtoul(s.c_str() + 1, &end, 16);
+  return *end ? fallback : v;
 }
 String colorHex(uint32_t c) {
   char b[8];
@@ -152,7 +282,7 @@ String input(const char *name, const String &value, const char *type = "text", c
 
 void handleRoot() {
   String h;
-  h.reserve(12000);
+  h.reserve(16000);
   // L'attribut lang fait choisir au navigateur les formes chinoises ou japonaises des caractères.
   static const char *const kHtmlLang[kLangCount] = {"fr", "en", "es", "pt-BR", "zh-Hans", "ja"};
   h += String("<!doctype html><html lang=") + kHtmlLang[(int)cfg.lang] + ">";
@@ -168,8 +298,17 @@ void handleRoot() {
            String("<select name=lang>") + option(0, (int)cfg.lang, "Français") + option(1, (int)cfg.lang, "English") +
                option(2, (int)cfg.lang, "Español") + option(3, (int)cfg.lang, "Português") +
                option(4, (int)cfg.lang, "中文") + option(5, (int)cfg.lang, "日本語") + "</select>");
+  h += row(L("Fuseau horaire", "Time zone"), zoneSelect());
+  // Le navigateur connaît son fuseau : s'il diffère de celui de la carte, on le propose.
+  h += String("<p id=tzhint hidden>") + L("Ce navigateur est à l'heure de ", "This browser is on ") +
+       "<b id=tzname></b>. <a href=# id=tzuse>" + L("Choisir ce fuseau", "Use this time zone") + "</a></p>";
+  h += F("<script>(function(){var b=Intl.DateTimeFormat().resolvedOptions().timeZone,s=document.getElementById('tz');"
+         "for(var i=0;i<s.options.length;i++){var o=s.options[i];if(o.dataset.z&&o.dataset.z.split(' ').indexOf(b)>=0){"
+         "if(!o.selected){document.getElementById('tzname').textContent=o.text;document.getElementById('tzhint').hidden=false;"
+         "document.getElementById('tzuse').onclick=function(e){e.preventDefault();o.selected=true;"
+         "document.getElementById('tzhint').hidden=true;};}break;}}})();</script>");
   h += String("<h2>") + L("Le matin", "Morning") + "</h2>";
-  h += row(L("Prénom affiché", "Name shown"), input("name", cfg.name));
+  h += row(L("Prénom affiché", "Name shown"), input("name", html(cfg.name)));
   h += row(L("Heure du bonjour", "Morning check-in"), input("checkin", hhmm(cfg.checkin), "time"));
   h += String("<h2>") + L("Passer debout", "Standing up") + "</h2><p>" +
        L("Le rappel tombe quelques minutes avant une heure pile ou une demie, sans son.",
@@ -224,7 +363,7 @@ void handleRoot() {
   for (uint8_t i = 0; i < chimeCount(); i++) h += String(" <a href='/play?id=") + i + "'>" + chimeName(i) + "</a>";
   h += String("</p><h2>") + L("Agenda", "Calendar") + "</h2>";
   if (paired()) {
-    h += String("<p>") + L("Mac appairé : ", "Paired Mac: ") + "<b>" + pairedName() + "</b></p>" +
+    h += String("<p>") + L("Mac appairé : ", "Paired Mac: ") + "<b>" + html(pairedName()) + "</b></p>" +
          "<form method=post action=/unpair><button>" + L("Oublier ce Mac", "Forget this Mac") + "</button></form>";
   } else {
     h += String("<p>") +
@@ -241,7 +380,18 @@ void readNum(const char *name, T &field, int lo, int hi) {
 }
 
 void handleSave() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "Forbidden");
   if (server.hasArg("lang")) cfg.lang = (Lang)constrain(server.arg("lang").toInt(), 0, kLangCount - 1);
+  // Fuseau : seulement une règle de la liste, ou celle déjà enregistrée ; appliqué tout de suite.
+  if (server.hasArg("tz")) {
+    const String tz = server.arg("tz");
+    bool ok = tz == cfg.tz;
+    for (const Zone &z : kZones) ok |= tz == z.posix;
+    if (ok && tz != cfg.tz) {
+      strlcpy(cfg.tz, tz.c_str(), sizeof(cfg.tz));
+      applyTimeZone();
+    }
+  }
   if (server.hasArg("name")) strlcpy(cfg.name, server.arg("name").c_str(), sizeof(cfg.name));
   cfg.checkin = parseHhmm(server.arg("checkin"), cfg.checkin);
   cfg.amFrom = parseHhmm(server.arg("amFrom"), cfg.amFrom);
@@ -260,8 +410,8 @@ void handleSave() {
   readNum("pomoCycles", cfg.pomoCycles, 1, 8);
   readNum("pomoLong", cfg.pomoLong, 0, 30);
   if (server.hasArg("hand")) cfg.hand = (Hand)constrain(server.arg("hand").toInt(), 0, 6);
-  if (server.hasArg("focusColor")) cfg.focusColor = strtoul(server.arg("focusColor").c_str() + 1, nullptr, 16);
-  if (server.hasArg("pauseColor")) cfg.pauseColor = strtoul(server.arg("pauseColor").c_str() + 1, nullptr, 16);
+  cfg.focusColor = parseColor(server.arg("focusColor"), cfg.focusColor);
+  cfg.pauseColor = parseColor(server.arg("pauseColor"), cfg.pauseColor);
   readNum("brightness", cfg.brightness, 20, 255);
   readNum("nightBrightness", cfg.nightBrightness, 10, 255);
   cfg.nightFrom = parseHhmm(server.arg("nightFrom"), cfg.nightFrom);
@@ -292,6 +442,8 @@ void startServices() {
     MDNS.addServiceTxt("desktimer", "tcp", "id", deviceId().c_str());
     MDNS.addServiceTxt("desktimer", "tcp", "paired", paired() ? "1" : "0");
   }
+  static const char *kHeaders[] = {"Origin"};
+  server.collectHeaders(kHeaders, 1);
   server.on("/", HTTP_GET, handleRoot);
   server.on("/save", HTTP_POST, handleSave);
   server.on("/play", HTTP_GET, handlePlay);

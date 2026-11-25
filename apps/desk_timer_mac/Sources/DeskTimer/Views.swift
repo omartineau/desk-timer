@@ -46,6 +46,10 @@ struct SettingsView: View {
             Section(String(localized: "Timer")) {
                 if let paired = model.paired {
                     LabeledContent(String(localized: "Paired with")) { Text(paired.name) }
+                    // Le minuteur a oublié ce Mac : on peut l'appairer de nouveau sans l'oublier d'abord.
+                    if case .needsPairing = model.status, let device = model.pairedDevice {
+                        Button(String(localized: "Pair")) { model.pair(with: device) }
+                    }
                     Button(String(localized: "Forget this timer"), role: .destructive) { model.forget() }
                 }
                 let others = browser.devices.filter { $0.id != model.paired?.id }
@@ -90,7 +94,7 @@ struct SettingsView: View {
             Section {
                 Toggle(String(localized: "Open at login"), isOn: $model.openAtLogin)
             } footer: {
-                Text(String(localized: "Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network."))
+                Text(String(localized: "Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network."))
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

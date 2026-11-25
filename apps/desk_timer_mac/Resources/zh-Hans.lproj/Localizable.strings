@@ -11,7 +11,7 @@
 "No answer from the timer. Try again." = "计时器没有响应，请重试。";
 "No timer found on this network. Check that it is on the same Wi-Fi as this Mac." = "此网络上没有计时器。请确认它与这台 Mac 连接同一 Wi-Fi。";
 "Not paired yet" = "尚未配对";
-"Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "仅发送 8 点至 20 点之间的忙碌半小时，并使用只与你的计时器共享的密钥加密。不含标题、姓名或参与者。这台 Mac 上没有任何程序监听网络。";
+"Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "仅发送 8 点至 20 点之间会议的开始和结束时间，并使用只与你的计时器共享的密钥加密。不含标题、姓名或参与者。这台 Mac 上没有任何程序监听网络。";
 "Open System Settings" = "打开系统设置";
 "Open at login" = "登录时打开";
 "Pair" = "配对";

@@ -7,6 +7,8 @@
 #include "ui.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -94,14 +96,23 @@ struct Preset {
   std::vector<Phase> phases;
 };
 
-enum class Screen : uint8_t { Idle, Checkin, Plan, Picker, Running, Prompt, Done, Away };
+enum class Screen : uint8_t { Idle, Checkin, Plan, Picker, Running, Prompt, Done, Away, Night };
 enum class Presence : uint8_t { Unknown, Here, Away };
+
+// Rendez-vous exact envoyé par l'app Mac, en minutes depuis minuit. Les demi-heures de la
+// couronne ne suffisent pas : deux rendez-vous qui se suivent y forment un seul bloc.
+struct Meeting {
+  uint16_t start, end;
+};
+constexpr int kMaxMeetings = 24;
 
 struct Day {
   int key = 0;
   Presence presence = Presence::Unknown;
   bool checkinAsked = false;
   Slot slots[kSlots];
+  Meeting meetings[kMaxMeetings];
+  uint8_t meetingCount = 0;  // 0 : journée saisie à la main, les blocs de la couronne font foi
   bool standDone[2] = {false, false};
 } day;
 
@@ -111,6 +122,7 @@ struct Timer {
   uint8_t idx = 0;
   int64_t start = 0;
   int64_t pausedAt = 0;  // 0 : en marche
+  int meetingFrom = -1;  // minute de début du rendez-vous suivi par le minuteur jaune, sinon -1
 } timer;
 
 struct Stand {
@@ -134,6 +146,7 @@ struct {
   NetState net = NetState::Connecting;
   String portal;
   int64_t lastMinute = -1;  // dernière minute traitée, en minutes depuis 1970
+  int64_t awakeUntil = 0;   // la nuit, un toucher garde le cadran allumé jusque-là
   bool dirty = true;
   bool pairing = false;  // écran d'appairage par-dessus tout le reste
   uint32_t pairCode = 0;
@@ -152,6 +165,47 @@ void defaultSlots() {
 bool hasSlot(int m) { return m >= kDayStart && m < kDayStart + kSlots * 30; }
 Slot slotAt(int m) { return hasSlot(m) ? day.slots[(m - kDayStart) / 30] : Slot::Free; }
 bool isSlot(int m, Slot v) { return hasSlot(m) && slotAt(m) == v; }
+
+// Rendez-vous connu de l'app Mac qui couvre une partie de la demi-heure commençant en `slot`.
+bool listedInSlot(int slot) {
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start < slot + 30 && day.meetings[i].end > slot) return true;
+  return false;
+}
+
+// Un rendez-vous commence-t-il à la minute `m` ? D'abord ceux de l'app Mac, à la minute près ;
+// puis les blocs jaunes saisis à la main dans « Ma journée », à la demi-heure. Un créneau repassé
+// en libre ou en focus à la main n'en lance plus.
+bool meetingStartsAt(int m) {
+  if (!isSlot(m, Slot::Meeting)) return false;
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start == m) return true;
+  return m % 30 == 0 && !isSlot(m - 30, Slot::Meeting) && !listedInSlot(m);
+}
+
+// Fin du rendez-vous qui commence en `from` : celle donnée par l'app Mac, sinon la fin du bloc.
+int meetingEnd(int from) {
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start == from) return day.meetings[i].end;
+  int end = (from / 30) * 30 + 30;
+  while (isSlot(end, Slot::Meeting)) end += 30;
+  return end;
+}
+
+// Prochain début de rendez-vous après la minute `after`, ou -1.
+int nextMeetingStart(int after) {
+  int best = -1;
+  for (int x = ((after + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
+    if (meetingStartsAt(x)) {
+      best = x;
+      break;
+    }
+  for (int i = 0; i < day.meetingCount; i++) {
+    const int s = day.meetings[i].start;
+    if (s > after && (best < 0 || s < best) && meetingStartsAt(s)) best = s;
+  }
+  return best;
+}
 
 std::vector<Preset> presets() {
   std::vector<Preset> out;
@@ -180,7 +234,7 @@ struct StandSlot {
 StandSlot standFor(int from, int to) {
   StandSlot r{0, -1, "aucun rendez-vous dans la fenêtre"};
   for (int m = ((from + 29) / 30) * 30; m <= to; m += 30) {
-    if (isSlot(m, Slot::Meeting) && !isSlot(m - 30, Slot::Meeting)) {
+    if (isSlot(m, Slot::Meeting) && (!isSlot(m - 30, Slot::Meeting) || meetingStartsAt(m))) {
       r.target = m;
       r.why = "avant le rendez-vous de " + hhmm(m);
       break;
@@ -232,6 +286,7 @@ void startTimer(const Preset &p, int64_t at) {
   timer.idx = 0;
   timer.start = at;
   timer.pausedAt = 0;
+  timer.meetingFrom = -1;
   dev.promptActive = false;
   go(Screen::Running);
   playChime(cfg.sndStart);
@@ -276,13 +331,15 @@ void startFocusBlock(int from, int64_t at) {
   startTimer(p, at);
 }
 
-// Minuteur jaune de rendez-vous, prioritaire sur un minuteur en cours.
+// Minuteur jaune de rendez-vous, prioritaire sur un minuteur en cours, y compris le rendez-vous
+// précédent quand deux se suivent.
 void startMeeting(int from, int64_t at) {
-  Block b;
-  if (!blockAt(from, Slot::Meeting, b)) return;
+  const int end = meetingEnd(from);
+  if (end <= from) return;
   if (timer.active) logLine("Minuteur remplacé par le rendez-vous");
   timer.active = false;
-  startTimer({"meeting", L("Rendez-vous", "Meeting"), L("jusqu'à ", "until ") + hhmm(b.end), {{Kind::Meeting, (uint16_t)(b.end - from)}}}, at);
+  startTimer({"meeting", L("Rendez-vous", "Meeting"), L("jusqu'à ", "until ") + hhmm(end), {{Kind::Meeting, (uint16_t)(end - from)}}}, at);
+  timer.meetingFrom = from;
 }
 
 void onNewDay(int key) {
@@ -290,19 +347,56 @@ void onNewDay(int key) {
   day.presence = Presence::Unknown;
   day.checkinAsked = false;
   day.standDone[0] = day.standDone[1] = false;
+  day.meetingCount = 0;
   defaultSlots();
+  // Un minuteur laissé en pause ne doit pas bloquer la nouvelle journée (bonjour, rappels, focus).
+  if (timer.active && timer.pausedAt) {
+    timer.active = false;
+    go(Screen::Idle);
+    logLine("Minuteur en pause arrêté");
+  }
   logLine("Nouvelle journée");
 }
 
-// Évalué une fois par minute : bonjour, rappels, minuteurs automatiques, propositions.
+// Nuit : la journée finie, l'écran passe en veille et ferme ce qui restait ouvert (bonjour sans
+// réponse, « Ma journée », proposition). Un minuteur en cours va à son terme ; un toucher rallume
+// le cadran quelques minutes. Le matin, le cadran revient seul.
+constexpr int64_t kAwakeMs = 2 * kMin;
+void checkNight(int64_t t) {
+  if (!isNight(minuteOfDay(t))) {
+    if (dev.screen == Screen::Night) {
+      go(Screen::Idle);
+      logLine("Fin de la nuit");
+    }
+    return;
+  }
+  // Un minuteur qui tourne va à son terme ; un minuteur en pause n'empêche pas la nuit.
+  if (dev.screen == Screen::Night || (timer.active && !timer.pausedAt) || dev.pairing || dev.dragging ||
+      t < dev.awakeUntil)
+    return;
+  if (timer.active) {
+    timer.active = false;
+    logLine("Minuteur en pause arrêté pour la nuit");
+  }
+  stand.active = false;
+  dev.standOpen = false;
+  dev.promptActive = false;
+  go(Screen::Night);
+  logLine("Nuit");
+}
+
+// Évalué une fois par minute : nuit, bonjour, rappels, minuteurs automatiques, propositions.
 void onMinute(int64_t t) {
+  dev.dirty = true;  // l'heure affichée change à chaque minute, même avant le bonjour
   const int key = dayKey(t);
   if (key != day.key) onNewDay(key);
   const int m = minuteOfDay(t);
+  checkNight(t);
 
   // Le bonjour vient à l'heure prévue, ou dès que possible après : carte allumée en cours de journée,
   // minuteur qui courait à l'heure prévue. Sans réponse, ni rappels debout ni points sur le cadran.
-  if (m >= cfg.checkin && hasSlot(m) && day.presence == Presence::Unknown && !day.checkinAsked && !timer.active) {
+  if (m >= cfg.checkin && hasSlot(m) && day.presence == Presence::Unknown && !day.checkinAsked && !timer.active &&
+      dev.screen != Screen::Night) {
     day.checkinAsked = true;
     go(Screen::Checkin);
     logLine("Bonjour affiché");
@@ -311,7 +405,7 @@ void onMinute(int64_t t) {
 
   for (int k = 0; k < 2; k++) {
     const StandSlot p = standPlan(k);
-    if (m == p.at && !day.standDone[k] && !stand.active) {
+    if (m == p.at && !day.standDone[k] && !stand.active && !isNight(m)) {
       stand = {true, (uint8_t)k, t, 0};
       dev.dirty = true;
       logLine("Rappel debout, " + p.why);
@@ -331,8 +425,7 @@ void onMinute(int64_t t) {
   const int64_t minuteStart = t - (t % kMin);
   if (cfg.autoFocus && m % 30 == 0 && isSlot(m, Slot::Focus) && !isSlot(m - 30, Slot::Focus))
     startFocusBlock(m, minuteStart);
-  if (cfg.autoMeeting && m % 30 == 0 && isSlot(m, Slot::Meeting) && !isSlot(m - 30, Slot::Meeting))
-    startMeeting(m, minuteStart);
+  if (cfg.autoMeeting && meetingStartsAt(m)) startMeeting(m, minuteStart);
 
   const bool boundary = m % 60 == 0 || (cfg.prompt == PromptMode::HalfHour && m % 30 == 0);
   if (cfg.prompt != PromptMode::Never && boundary && !timer.active && dev.screen == Screen::Idle &&
@@ -628,6 +721,10 @@ void timerFace(float minutes, uint32_t c, float r, bool labels, uint64_t skip, f
   disc(C, C, r, color::kFace, alpha);
   const float m = constrain(minutes, 0.0f, 60.0f);
   if (m > 0) sector(-m / 60 * TAU, 0, r, c, alpha);
+  // Au-delà d'une heure (long rendez-vous), le disque reste plein et un anneau fin autour porte
+  // les minutes en plus ; il se vide jusqu'à l'heure restante, puis le secteur prend le relais.
+  const float extra = constrain(minutes - 60, 0.0f, 60.0f);
+  if (extra > 0) arc(-extra / 60 * TAU, 0, r + 4, 4, c, alpha);
   if (m > 0 && m < 60) {
     float ex, ey;
     pt(-m / 60 * TAU, r, ex, ey);
@@ -650,13 +747,17 @@ void seqBar(const std::vector<Phase> &phases, int current, float y, float w = 12
 String fmtRemain(int64_t ms) {
   const int64_t s = max<int64_t>(0, (ms + 999) / 1000);
   char b[12];
-  snprintf(b, sizeof(b), "%d:%02d", (int)(s / 60), (int)(s % 60));
+  // Une heure ou plus : heures et minutes (« 1h20 »), les secondes n'y apprendraient rien.
+  const int64_t min = (s + 59) / 60;
+  if (s >= 3600) snprintf(b, sizeof(b), "%dh%02d", (int)(min / 60), (int)(min % 60));
+  else snprintf(b, sizeof(b), "%d:%02d", (int)(s / 60), (int)(s % 60));
   return String(b);
 }
 
 void standOverlay(uint32_t t) {
   if (!stand.active || stand.snoozeUntil) return;
-  const float ph = t / 1000.0f;
+  // Modulo 220 s, multiple des trois périodes : un float garde ainsi sa précision après des jours.
+  const float ph = (t % 220000) / 1000.0f;
   if (cfg.standStyle == StandStyle::Comet) {
     const float a = fmodf(ph * 0.55f, 1) * TAU;
     for (int i = 0; i < 24; i++) arc(a - (i + 1) * 0.045f, a - i * 0.045f, R - 7, 10, color::kStand, (1 - i / 24.0f) * 0.95f);
@@ -780,8 +881,8 @@ void drawIdle() {
   if (day.presence == Presence::Here) {
     for (int k = 0; k < 2; k++)
       if (!day.standDone[k]) consider(standPlan(k).at, L("Debout", "Stand"), color::kStand);
-    for (int x = ((m + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
-      if (isSlot(x, Slot::Meeting) && !isSlot(x - 30, Slot::Meeting)) { consider(x, L("Rendez-vous", "Meeting"), color::kMeeting); break; }
+    const int meeting = nextMeetingStart(m);
+    if (meeting >= 0) consider(meeting, L("Rendez-vous", "Meeting"), color::kMeeting);
     if (cfg.autoFocus)
       for (int x = ((m + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
         if (isSlot(x, Slot::Focus) && !isSlot(x - 30, Slot::Focus)) { consider(x, L("Pomodoro", "Pomodoro"), cfg.focusColor); break; }
@@ -809,19 +910,21 @@ void drawIdle() {
 }
 
 void drawCheckin(uint32_t t) {
-  const float breathe = 0.5f + 0.5f * sinf(t / 900.0f);
+  const float breathe = 0.5f + 0.5f * sinf((t % 5655) / 5655.0f * TAU);  // période ≈ 5,65 s
   arc(0, TAU, 150, 2, cfg.focusColor, 0.25f + 0.2f * breathe);
-  txt(String(L("Bonjour ", "Morning, ")) + cfg.name, C, 108, &font_m30, color::kDim);
-  txt(L("Tu es là ?", "Are you in?"), C, 152, &font_sb50);
-  disc(C, 232, 46, cfg.focusColor);
-  txt(L("Oui", "Yes"), C, 233, &font_sb24, 0x141414);
-  onCircle(C, 232, 50, [] {
+  txt(cfg.name[0] ? String(L("Bonjour ", "Morning, ")) + cfg.name : String(L("Bonjour", "Good morning")), C, 104, &font_m30,
+      color::kDim);
+  txt(L("Tu es là ?", "Are you in?"), C, 148, &font_sb50);
+  disc(C, 224, 44, cfg.focusColor);
+  txt(L("Oui", "Yes"), C, 225, &font_sb24, 0x141414);
+  onCircle(C, 224, 48, [] {
     day.presence = Presence::Here;
     logLine("Présence confirmée");
     go(Screen::Plan);
   });
-  txt(L("Pas aujourd'hui", "Not today"), C, 305, &font_m18, color::kDim);
-  onRect(C, 305, 140, 28, [] {
+  // Loin du « Oui » : un toucher de travers couperait les rappels de la journée.
+  txt(L("Pas aujourd'hui", "Not today"), C, 318, &font_m18, color::kDim);
+  onRect(C, 318, 170, 40, [] {
     day.presence = Presence::Away;
     logLine("Absent aujourd'hui");
     go(Screen::Away);
@@ -913,26 +1016,27 @@ void drawRunning() {
     });
     return;
   }
+  // Boutons espacés de 62 : chacun garde sa place, même quand « Phase suivante » manque.
   disc(C, C, R, 0x000000, 0.82f);
-  pill(C, 128, 150, 40, color::kText, timer.pausedAt ? L("Reprendre", "Resume") : L("Mettre en pause", "Pause"));
-  onRect(C, 128, 150, 40, [] {
+  pill(C, 114, 150, 44, color::kText, timer.pausedAt ? L("Reprendre", "Resume") : L("Mettre en pause", "Pause"));
+  onRect(C, 114, 150, 44, [] {
     if (timer.pausedAt) timer.start += nowMs() - timer.pausedAt, timer.pausedAt = 0;
     else timer.pausedAt = nowMs();
     dev.menuOpen = false;
     dev.dirty = true;
   });
   if (timer.idx + 1 < timer.preset.phases.size()) {
-    pill(C, 180, 150, 40, color::kText, L("Phase suivante", "Next phase"), &font_sb20, 0x111111, true);
-    onRect(C, 180, 150, 40, [] {
+    pill(C, 176, 150, 44, color::kText, L("Phase suivante", "Next phase"), &font_sb20, 0x111111, true);
+    onRect(C, 176, 150, 44, [] {
       timer.start = nowMs() - (int64_t)timer.preset.phases[timer.idx].min * kMin;
       timer.pausedAt = 0;
       dev.menuOpen = false;
     });
   }
-  pill(C, 232, 150, 40, color::kStand, L("Arrêter", "Stop"), &font_sb20, 0x111111, true);
-  onRect(C, 232, 150, 40, [] { stopTimer("Minuteur arrêté"); });
-  txt(L("Fermer", "Close"), C, 290, &font_m18, color::kDim);
-  onRect(C, 290, 100, 30, [] { dev.menuOpen = false; dev.dirty = true; });
+  pill(C, 238, 150, 44, color::kStand, L("Arrêter", "Stop"), &font_sb20, 0x111111, true);
+  onRect(C, 238, 150, 44, [] { stopTimer("Minuteur arrêté"); });
+  txt(L("Fermer", "Close"), C, 304, &font_m18, color::kDim);
+  onRect(C, 304, 130, 40, [] { dev.menuOpen = false; dev.dirty = true; });
 }
 
 void drawPrompt() {
@@ -940,21 +1044,22 @@ void drawPrompt() {
   const Preset &p = list[min<int>(cfg.promptPreset, 3)];
   timerFace(p.phases[0].min, cfg.focusColor, 112, false, 0, 0.5f);
   disc(C, C, R, 0x000000, 0.6f);
-  txt(hhmm(minuteOfDay(dev.promptSince)), C, 96, &font_m24, color::kDim);
-  txt(L("On lance un", "Start a"), C, 134, &font_m30);
+  txt(hhmm(minuteOfDay(dev.promptSince)), C, 76, &font_m24, color::kDim);
+  txt(L("On lance un", "Start a"), C, 110, &font_m30);
   String n = p.name;
   n.toLowerCase();
-  txt(n + L(" ?", "?"), C, 164, &font_sb30);
-  txt(p.detail, C, 192, &font_m16, color::kDim);
-  pill(C, 238, 132, 42, cfg.focusColor, L("Lancer", "Start"), &font_sb20);
-  onRect(C, 238, 132, 42, [] {
+  txt(n + L(" ?", "?"), C, 140, &font_sb30);
+  txt(p.detail, C, 166, &font_m16, color::kDim);
+  // Trois choix espacés de 58 à 60 : assez pour viser du doigt sur un écran de 4,5 cm.
+  pill(C, 204, 140, 44, cfg.focusColor, L("Lancer", "Start"), &font_sb20);
+  onRect(C, 204, 140, 44, [] {
     auto l = presets();
     startTimer(l[min<int>(cfg.promptPreset, 3)]);
   });
-  txt(L("Choisir un autre", "Pick another"), C, 284, &font_m18);
-  onRect(C, 284, 150, 26, [] { dev.promptActive = false; go(Screen::Picker); });
-  txt(L("Plus tard", "Later"), C, 312, &font_m18, color::kDim);
-  onRect(C, 312, 120, 26, [] { dev.promptActive = false; go(Screen::Idle); });
+  txt(L("Choisir un autre", "Pick another"), C, 262, &font_m18);
+  onRect(C, 262, 190, 36, [] { dev.promptActive = false; go(Screen::Picker); });
+  txt(L("Plus tard", "Later"), C, 322, &font_m18, color::kDim);
+  onRect(C, 322, 150, 36, [] { dev.promptActive = false; go(Screen::Idle); });
   const float left = 1 - (nowMs() - dev.promptSince) / (3.0f * kMin);
   if (left > 0) arc(0, TAU * left, 172, 3, color::kFaint, 1, true);
 }
@@ -981,30 +1086,38 @@ void drawAway() {
   });
 }
 
+// Nuit : l'heure en gris sous un croissant, rien d'autre à l'écran. Toucher rallume le cadran.
+void drawNight() {
+  disc(C, 104, 15, color::kLegendFree);
+  disc(C + 7, 98, 13, 0x000000);
+  txt(clockText(minuteOfDay(nowMs())), C, 178, &font_l84, color::kLegendFree);
+  onCircle(C, C, 180, [] { go(Screen::Idle); });
+}
+
 void drawStand() {
   const StandSlot plan = standPlan(stand.slot);
-  const float x = C, y = 112;
+  const float x = C, y = 104;
   disc(x, y - 30, 9, color::kStand);
   line(x, y - 16, x, y + 18, 5, color::kStand);
   line(x, y - 8, x - 16, y + 6, 5, color::kStand);
   line(x, y - 8, x + 16, y + 6, 5, color::kStand);
   line(x, y + 18, x - 11, y + 42, 5, color::kStand);
   line(x, y + 18, x + 11, y + 42, 5, color::kStand);
-  txt(L("On passe debout ?", "Time to stand?"), C, 186, &font_sb30);
-  txt(L("Bureau monté avant ", "Desk up before ") + hhmm(plan.target), C, 213, &font_m18, color::kDim);
+  txt(L("On passe debout ?", "Time to stand?"), C, 176, &font_sb30);
+  txt(L("Bureau monté avant ", "Desk up before ") + hhmm(plan.target), C, 202, &font_m18, color::kDim);
   if (timer.active)
-    txt(String(phaseName(timer.preset.phases[timer.idx].kind)) + L(" en cours, encore ", " running, ") + fmtRemain(phaseRemaining()) + L("", " left"), C, 234,
+    txt(String(phaseName(timer.preset.phases[timer.idx].kind)) + L(" en cours, encore ", " running, ") + fmtRemain(phaseRemaining()) + L("", " left"), C, 223,
         &font_m14, color::kDim);
-  pill(C, 268, 136, 40, color::kStand, L("C'est fait", "Done"));
-  onRect(C, 268, 136, 40, [] {
+  pill(C, 258, 140, 44, color::kStand, L("C'est fait", "Done"));
+  onRect(C, 258, 140, 44, [] {
     day.standDone[stand.slot] = true;
     stand.active = false;
     dev.standOpen = false;
     logLine("Debout : c'est fait");
     dev.dirty = true;
   });
-  txt(L("Dans 5 min", "In 5 min"), C, 312, &font_m18, color::kDim);
-  onRect(C, 312, 110, 28, [] {
+  txt(L("Dans 5 min", "In 5 min"), C, 320, &font_m18, color::kDim);
+  onRect(C, 320, 140, 36, [] {
     stand.snoozeUntil = nowMs() + 5 * kMin;
     dev.standOpen = false;
     dev.dirty = true;
@@ -1018,7 +1131,7 @@ void drawNet() {
     txt(dev.portal, C, 195, &font_sb24, cfg.focusColor);
     txt(L("puis choisir le réseau du bureau", "then pick your office network"), C, 225, &font_m18, color::kDim);
   } else {
-    const float a = fmodf(millis() / 1000.0f, 1) * TAU;
+    const float a = (millis() % 1000) / 1000.0f * TAU;
     arc(a, a + 1.2f, 150, 3, cfg.focusColor, 1, true);
     txt(dev.net == NetState::Connecting ? L("Connexion au Wi-Fi", "Connecting to Wi-Fi") : L("Mise à l'heure", "Setting the time"), C, C, &font_m24, color::kDim);
   }
@@ -1032,10 +1145,10 @@ void drawPair() {
   snprintf(code, sizeof(code), "%03u %03u", (unsigned)(dev.pairCode / 1000), (unsigned)(dev.pairCode % 1000));
   txt(code, C, 176, &font_l84);
   txt(L("Même code sur le Mac ?", "Same code on the Mac?"), C, 226, &font_m16, color::kDim);
-  pill(C - 58, 276, 104, 40, cfg.focusColor, L("Appairer", "Pair"));
-  onRect(C - 58, 276, 104, 40, [] { pairingAnswer(true); });
-  pill(C + 58, 276, 104, 40, color::kText, L("Annuler", "Cancel"), &font_sb20, 0x111111, true);
-  onRect(C + 58, 276, 104, 40, [] { pairingAnswer(false); });
+  pill(C - 66, 280, 108, 44, cfg.focusColor, L("Appairer", "Pair"));
+  onRect(C - 66, 280, 108, 44, [] { pairingAnswer(true); });
+  pill(C + 66, 280, 108, 44, color::kText, L("Annuler", "Cancel"), &font_sb20, 0x111111, true);
+  onRect(C + 66, 280, 108, 44, [] { pairingAnswer(false); });
 }
 
 bool standCardVisible() {
@@ -1064,6 +1177,7 @@ void drawScreen(uint32_t t) {
       case Screen::Prompt: drawPrompt(); break;
       case Screen::Done: drawDone(); break;
       case Screen::Away: drawAway(); break;
+      case Screen::Night: drawNight(); break;
     }
   }
   standOverlay(t);
@@ -1163,12 +1277,43 @@ void uiSetNet(NetState state, const char *portalName) {
   dev.portal = portalName ? portalName : "";
 }
 
-void uiApplyAgenda(const char *slots, int events) {
+void uiApplyAgenda(const char *slots, int events, const char *meetings) {
   int changed = 0;
   for (int i = 0; i < kSlots && slots[i]; i++) {
     const bool busy = slots[i] == 'm';
     if (busy && day.slots[i] != Slot::Meeting) day.slots[i] = Slot::Meeting, changed++;
     if (!busy && day.slots[i] == Slot::Meeting) day.slots[i] = Slot::Free, changed++;
+  }
+  // « 660-720,720-780 » : début et fin de chaque rendez-vous, en minutes depuis minuit. Absent
+  // (app plus ancienne), la carte retombe sur les blocs de la couronne.
+  Meeting list[kMaxMeetings];
+  int n = 0;
+  for (const char *p = meetings ? meetings : ""; *p && n < kMaxMeetings;) {
+    char *e;
+    const long a = strtol(p, &e, 10);
+    if (e == p || *e != '-') break;
+    p = e + 1;
+    const long b = strtol(p, &e, 10);
+    if (e == p) break;
+    p = *e == ',' ? e + 1 : e;
+    if (a >= 0 && b > a && b <= 24 * 60) list[n++] = {(uint16_t)a, (uint16_t)b};
+  }
+  if (n != day.meetingCount || memcmp(list, day.meetings, n * sizeof(Meeting)) != 0) changed++;
+  memcpy(day.meetings, list, n * sizeof(Meeting));
+  day.meetingCount = n;
+  // Rendez-vous en cours déplacé, prolongé ou annulé : le minuteur jaune suit l'agenda.
+  if (timer.active && timer.meetingFrom >= 0) {
+    const int from = timer.meetingFrom;
+    if (!meetingStartsAt(from)) {
+      stopTimer("Rendez-vous en cours annulé dans l'agenda");
+    } else {
+      const int end = meetingEnd(from);
+      if (end > from && end - from != timer.preset.phases[0].min) {
+        timer.preset.phases[0].min = end - from;
+        timer.preset.detail = L("jusqu'à ", "until ") + hhmm(end);
+        logLine("Rendez-vous en cours : fin à " + hhmm(end));
+      }
+    }
   }
   if (changed) {
     logLine(String("Agenda : ") + events + " rendez-vous, " + changed + " créneaux mis à jour");
@@ -1183,15 +1328,18 @@ void uiUpdate() {
   }
   const int64_t now = nowMs();
   const int64_t minute = now / kMin;
+  // Le minuteur qui finit à cette minute se termine avant les lancements automatiques : un
+  // rendez-vous ou un créneau focus qui suit immédiatement peut alors partir.
+  tickTimer();
   if (dev.lastMinute < 0) {
     // Premier passage après la mise à l'heure : la journée commence ici.
     day.key = dayKey(now);
     dev.lastMinute = minute;
+    checkNight(now);
   } else if (minute != dev.lastMinute) {
     dev.lastMinute = minute;
     onMinute(now);
   }
-  tickTimer();
   if (dev.screen == Screen::Done && millis() - dev.doneSince >= kDoneShowMs) go(Screen::Idle);
 
   // Décalage de 2 px toutes les cinq minutes pour ménager l'AMOLED.
@@ -1216,6 +1364,7 @@ void uiTouch(bool down, float x, float y) {
   static bool wasDown = false;
   static float lastX = 0, lastY = 0;
   if (dev.net != NetState::Ready) return;
+  if (down) dev.awakeUntil = nowMs() + kAwakeMs;
   if (down && !wasDown) {
     const float d = hypotf(x - C, y - C);
     // Glisser sur le cadran (rayon 108 et ses graduations) règle la durée ; la croix, au-dessus,
@@ -1243,10 +1392,10 @@ void uiTouch(bool down, float x, float y) {
 // Bouton Key1 : l'action évidente de l'écran affiché.
 void uiButton() {
   if (dev.net != NetState::Ready) return;
-  if (dev.pairing) {
-    pairingAnswer(true);  // Key1 confirme l'appairage, comme « Oui »
-    return;
-  }
+  dev.awakeUntil = nowMs() + kAwakeMs;
+  // Pendant l'appairage, Key1 ne fait rien : la demande peut venir de n'importe quelle machine du
+  // réseau, et seul un toucher sur « Appairer », après avoir comparé le code, doit l'accepter.
+  if (dev.pairing) return;
   if (standCardVisible() || (stand.active && !stand.snoozeUntil && timer.active)) {
     day.standDone[stand.slot] = true;
     stand.active = false;

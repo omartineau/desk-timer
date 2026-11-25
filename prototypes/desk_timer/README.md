@@ -1,48 +1,48 @@
-# Minuteur de bureau — maquette
+# Desk timer — mock-up
 
-Maquette HTML d'un nouveau firmware pour l'écran rond : un minuteur à secteur pour les séquences
-de travail, un bonjour le matin et un rappel muet pour passer au bureau debout. Le firmware qui en découle est
+HTML mock-up of a new firmware for the round screen: a sector timer for work sequences, a morning
+check-in and a silent reminder to switch to a standing desk. The resulting firmware is
 [`firmware/desk_timer`](../../firmware/desk_timer/README.md).
 
-Ouvrir `index.html` dans un navigateur, sans serveur. Seule la police Montserrat est chargée depuis
-Google Fonts ; hors ligne, le navigateur prend une police proche.
+Open `index.html` in a browser, no server needed. Only the Montserrat font is loaded from Google
+Fonts; offline, the browser uses a similar font. The mock-up's interface is in French.
 
-## Ce que montre la maquette
+## What the mock-up shows
 
-| Écran | Déclencheur | Rôle |
+| Screen | Trigger | Role |
 | --- | --- | --- |
-| Bonjour | heure réglée, 9 h par défaut | « Tu es là ? » ; « Pas aujourd'hui » coupe les rappels du jour |
-| Ma journée | après le bonjour, ou depuis l'horloge | couronne de 24 demi-heures de 8 h à 20 h, placée comme sur un cadran ; toucher un créneau le fait passer de libre à réunion puis à focus |
-| Horloge | repos | cadran de montre sans chiffres d'heure : couronne de la journée (réunions en jaune, focus en violet, temps écoulé hachuré), une graduation identique par heure et seulement 9h, 12h, 15h et 18h écrits, une aiguille des heures au choix (bâton à bout jaune par défaut, fine, dauphine, contrepoids, pastille, faisceau), le prochain événement en petit ; un lever de soleil ouvre « Ma journée », un petit minuteur ouvre le choix du minuteur |
-| Choix du minuteur | bouton « Minuteur » | Pomodoro, travail profond, un focus, sprint, ou durée libre en glissant sur le cadran |
-| Minuteur | lancement | secteur coloré sur un cadran de 60 minutes qui se vide dans le sens du minuteur mécanique ; couleur différente pour focus et pause, barre de séquence en bas ; en fin de séquence ou de rendez-vous, le message s'affiche 5 secondes puis disparaît seul |
-| Pomodoro du créneau | début d'un créneau focus de « Ma journée » | lancé sans confirmation, en cycles 25 + 5 qui remplissent le créneau (une heure donne deux cycles) ; si la journée est validée en plein créneau, il part tout de suite pour le temps restant ; désactivable dans les réglages |
-| Minuteur de rendez-vous | début d'un créneau réunion | secteur jaune pour toute la durée du rendez-vous, lancé seul ; remplace un minuteur en cours ; son propre de fin ; désactivable dans les réglages |
-| Proposition | chaque heure pile, ou pile et demie | « On lance un pomodoro ? » si aucun minuteur ne tourne et que le créneau n'est pas une réunion ; disparaît seule après 3 minutes |
-| Debout | calculé chaque jour | bord de l'écran qui pulse, clignote ou tourne, sans son ; pendant un minuteur, le cadran reste visible |
+| Check-in | set time, 9 am by default | “Are you in?”; “Not today” turns off the day's reminders |
+| My day | after the check-in, or from the clock | ring of 24 half hours from 8 am to 8 pm, laid out like a watch face; tapping a slot cycles it from free to meeting to focus |
+| Clock | idle | watch face without hour numerals: the day ring (meetings in yellow, focus in purple, elapsed time hatched), one identical tick per hour with only 9, 12, 15 and 18 written, an hour hand of your choice (yellow-tipped baton by default, thin, dauphine, counterweight, dot, beam), the next event in small type; a sunrise opens “My day”, a small timer opens the timer picker |
+| Timer picker | “Timer” button | Pomodoro, deep work, one focus, sprint, or a free duration by dragging around the dial |
+| Timer | start | coloured sector on a 60-minute dial that empties in the direction of a mechanical timer; different colours for focus and break, sequence bar at the bottom; at the end of a sequence or a meeting, the message shows for 5 seconds then disappears |
+| Slot pomodoro | start of a focus slot in “My day” | started without confirmation, in 25 + 5 cycles that fill the slot (one hour gives two cycles); if the day is confirmed in the middle of a slot, it starts right away for the remaining time; can be turned off in the settings |
+| Meeting timer | start of a meeting slot | yellow sector for the whole meeting, started automatically; replaces a running timer; its own end sound; can be turned off in the settings |
+| Offer | on the hour, or on the hour and half hour | “Start a pomodoro?” if no timer is running and the slot is not a meeting; disappears by itself after 3 minutes |
+| Stand up | computed each day | screen edge that pulses, blinks or spins, silently; during a timer, the dial stays visible |
 
-## Règle du rappel debout
+## Stand-up reminder rule
 
-Deux fenêtres, matin (9 h 30 à 11 h) et après-midi (14 h 30 à 16 h). Dans chacune, le rappel vise
-le premier rendez-vous qui commence à une heure pile ou une demie ; sans rendez-vous, la fin de la
-fenêtre. Il tombe cinq minutes avant, pour laisser le temps de monter le bureau. Il ne tombe jamais
-pendant une réunion, se repousse de 5 minutes et s'arrête de lui-même après 20 minutes sans réponse.
-Toutes ces valeurs se changent dans l'onglet « Réglages ».
+Two windows, morning (9:30 to 11:00) and afternoon (14:30 to 16:00). In each, the reminder targets
+the first meeting that starts on the hour or half hour; with no meeting, the end of the window. It
+comes five minutes before, to leave time to raise the desk. It never comes during a meeting,
+snoozes for 5 minutes and stops by itself after 20 minutes without an answer. All these values can
+be changed in the “Réglages” (settings) tab.
 
-## Sons
+## Sounds
 
-Six sons synthétisés dans le navigateur : Aube, Carillon, Kalimba, Goutte, Arpège et Vibraphone.
-L'onglet « Sons » les fait écouter, les associe aux moments (lancement, fin de focus, fin de pause,
-fin de séquence) et les exporte en WAV 22 kHz mono 16 bits, prêts à embarquer dans la flash.
+Six sounds synthesized in the browser: Aube, Carillon, Kalimba, Goutte, Arpège and Vibraphone. The
+“Sons” (sounds) tab plays them, assigns them to moments (start, end of focus, end of break, end of
+sequence) and exports them as 22 kHz mono 16-bit WAV, ready to embed in flash.
 
-## Pour le firmware
+## For the firmware
 
-- **Carte** : la maquette simule la LCD 1.85B (360 px) et l'AMOLED 1.75C (466 px). Les deux sont
-  tactiles et ont un haut-parleur. Le noir pur de l'AMOLED convient mieux à un fond noir permanent,
-  mais l'horloge fixe impose de déplacer légèrement l'affichage pour éviter le marquage.
-- **Heure** : synchronisation NTP par Wi-Fi au démarrage ; le rappel debout dépend d'une heure juste.
-- **Réglages** : les plus fréquents restent sur l'écran (journée, choix du minuteur) ; les autres
-  peuvent passer par une petite page web servie par la carte sur le réseau local.
-- **Rendu** : le cadran à secteur, la couronne et les boutons correspondent à des objets LVGL
-  (`lv_arc`, `lv_canvas`, `lv_button`) et à la police Montserrat fournie avec LVGL.
-- **Agenda** : la journée se saisit à la main dans la maquette ; sur la carte, l'app Mac la remplit.
+- **Board**: the mock-up simulates the LCD 1.85B (360 px) and the AMOLED 1.75C (466 px). Both have
+  touch and a speaker. The AMOLED's true black suits a permanent black background better, but the
+  static clock requires shifting the display slightly to avoid burn-in.
+- **Time**: NTP sync over Wi-Fi at startup; the stand-up reminder depends on an accurate clock.
+- **Settings**: the most frequent ones stay on screen (day, timer picker); the others can go
+  through a small web page served by the board on the local network.
+- **Rendering**: the sector dial, the ring and the buttons map to LVGL objects (`lv_arc`,
+  `lv_canvas`, `lv_button`) and to the Montserrat font shipped with LVGL.
+- **Calendar**: the day is entered by hand in the mock-up; on the board, the Mac app fills it in.

@@ -11,7 +11,7 @@ if [[ -z "$serial_port" ]]; then
   serial_ports=(/dev/cu.usbmodem*)
   shopt -u nullglob
   if [[ ${#serial_ports[@]} -ne 1 ]]; then
-    echo "Port ambigu ou absent. Passez-le explicitement à $0." >&2
+    echo "No board found, or several. Pass the port to $0, e.g. /dev/cu.usbmodem1101." >&2
     exit 1
   fi
   serial_port="${serial_ports[0]}"

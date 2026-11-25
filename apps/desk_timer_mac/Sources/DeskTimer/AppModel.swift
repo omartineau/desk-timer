@@ -36,6 +36,8 @@ final class AppModel: ObservableObject {
     private var bag = Set<AnyCancellable>()
     private var timer: Timer?
     private var pairingTask: Task<Void, Never>?
+    private var syncTask: Task<Void, Never>?
+    private var syncAgain = false
 
     init() {
         if let data = UserDefaults.standard.data(forKey: "pairedDevice") {
@@ -74,18 +76,26 @@ final class AppModel: ObservableObject {
         guard let device = pairedDevice else { status = .searching; return }
         guard let key = Keychain.load(deviceID: paired.id) else { status = .needsPairing; return }
         guard calendar.access == .granted else { status = .failed(String(localized: "Calendar access is off.")); return }
-        let (slots, events) = calendar.todaySlots()
+        // Un seul envoi à la fois : deux envois croisés arriveraient dans le désordre et la carte
+        // refuserait le plus ancien. Une demande pendant un envoi est rejouée juste après.
+        if syncTask != nil { syncAgain = true; return }
+        let (slots, meetings, events) = calendar.todaySlots()
         let day = DateFormatter()
         day.calendar = Calendar(identifier: .gregorian)
+        day.locale = Locale(identifier: "en_US_POSIX")  // chiffres latins, quel que soit le format du Mac
         day.dateFormat = "yyyy-MM-dd"
         let payload: [String: Any] = [
-            "date": day.string(from: Date()), "slots": slots, "events": events,
+            "date": day.string(from: Date()), "slots": slots, "meetings": meetings, "events": events,
             "ts": Int64(Date().timeIntervalSince1970 * 1000),
         ]
         status = .syncing
-        Task {
+        syncTask = Task {
+            defer {
+                syncTask = nil
+                if syncAgain { syncAgain = false; syncNow() }
+            }
             do {
-                let plain = try JSONSerialization.data(withJSONObject: payload)
+                let plain = try JSONSerialization.data(withJSONObject: payload, options: .withoutEscapingSlashes)
                 let body = Data(try AgendaSeal.seal(plain, key: key).utf8)
                 let r = try await DeviceHTTP.request(device.endpoint, method: "POST", path: "/api/agenda", body: body)
                 switch r.status {
@@ -118,7 +128,8 @@ final class AppModel: ObservableObject {
         let pub = session.publicKey.base64EncodedString()
         // Le nom s'affiche sur la carte : sans guillemets ni barres obliques, qui casseraient le JSON.
         let macName = String((Host.current().localizedName ?? "Mac").filter { $0 != "\"" && $0 != "\\" }.prefix(30))
-        let start = try? JSONSerialization.data(withJSONObject: ["pub": pub, "name": macName])
+        // Sans échapper « / » : la carte lit la clé base64 telle quelle.
+        let start = try? JSONSerialization.data(withJSONObject: ["pub": pub, "name": macName], options: .withoutEscapingSlashes)
         guard let start,
               let r = try? await DeviceHTTP.request(device.endpoint, method: "POST", path: "/api/pair/start", body: start),
               r.status == 200, let devPub = (r.json["pub"] as? String).flatMap({ Data(base64Encoded: $0) }),
@@ -127,7 +138,7 @@ final class AppModel: ObservableObject {
         else { return update(.failed) }
         update(.confirm(code: code))
 
-        let status = try? JSONSerialization.data(withJSONObject: ["pub": pub])
+        let status = try? JSONSerialization.data(withJSONObject: ["pub": pub], options: .withoutEscapingSlashes)
         let deadline = Date().addingTimeInterval(120)
         while !Task.isCancelled, Date() < deadline {
             try? await Task.sleep(for: .seconds(1))

@@ -1,2 +1,2 @@
-"NSCalendarsFullAccessUsageDescription" = "Desk Timer は今日の予定を読み取り、タイマーに表示します。送信するのは予定が入った 30 分枠だけです。";
+"NSCalendarsFullAccessUsageDescription" = "Desk Timer は今日の予定を読み取り、タイマーに表示します。送信するのは予定の開始時刻と終了時刻だけです。";
 "NSLocalNetworkUsageDescription" = "Desk Timer はローカルネットワークでタイマーを探し、予定を送信します。";
