@@ -1,0 +1,2 @@
+"NSCalendarsFullAccessUsageDescription" = "Desk Timer lee tus reuniones del día para mostrarlas en el temporizador. Solo se envían las medias horas ocupadas.";
+"NSLocalNetworkUsageDescription" = "Desk Timer busca tu temporizador en la red local para enviarle tus reuniones.";

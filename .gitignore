@@ -1,0 +1,7 @@
+.context/
+build/
+.DS_Store
+__pycache__/
+*.pyc
+firmware/desk_timer/chimes.h
+apps/desk_timer_mac/.build/

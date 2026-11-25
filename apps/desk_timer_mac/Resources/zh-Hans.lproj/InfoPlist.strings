@@ -1,0 +1,2 @@
+"NSCalendarsFullAccessUsageDescription" = "Desk Timer 读取你当天的会议并显示在计时器上，只发送忙碌的半小时。";
+"NSLocalNetworkUsageDescription" = "Desk Timer 在本地网络上查找你的计时器，以便发送会议。";

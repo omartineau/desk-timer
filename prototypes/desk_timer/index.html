@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minuteur de bureau — maquette écran rond</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #d9dde2;
+    --desk-shade: #c9ced5;
+    --ink: #1b1e23;
+    --ink-soft: #5a6069;
+    --line: #c3c8cf;
+    --paper: #f5f6f8;
+    --focus: #f5a524;
+    --radius-s: 6px;
+    --radius-l: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    background: radial-gradient(120% 90% at 30% 40%, #e6e9ed 0%, var(--desk) 55%, var(--desk-shade) 100%);
+    display: grid;
+    grid-template-columns: minmax(360px, 1fr) minmax(340px, 440px);
+    min-height: 100vh;
+  }
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } }
+
+  /* Le boîtier */
+  .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; gap: 18px; }
+  .puck {
+    --size: min(72vh, 82vw, 540px);
+    width: calc(var(--size) + 44px); height: calc(var(--size) + 44px);
+    border-radius: 50%;
+    padding: 22px;
+    background: radial-gradient(circle at 35% 28%, #4a4e55 0%, #2a2d32 38%, #17191c 72%, #0e0f11 100%);
+    box-shadow: 0 30px 60px -20px rgba(20, 25, 35, .55), 0 8px 18px rgba(20, 25, 35, .25), inset 0 2px 1px rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.6);
+  }
+  .puck.lcd { padding: 26px; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 50%; touch-action: none; cursor: pointer; background: #000; }
+  .caption { max-width: 46ch; text-align: center; color: var(--ink-soft); font-size: 13.5px; margin: 0; }
+  .caption strong { color: var(--ink); font-weight: 600; }
+
+  /* Panneau */
+  aside { background: var(--paper); border-left: 1px solid var(--line); display: flex; flex-direction: column; max-height: 100vh; position: sticky; top: 0; }
+  @media (max-width: 900px) { aside { max-height: none; position: static; border-left: 0; border-top: 1px solid var(--line); } }
+  header.panel-head { padding: 22px 24px 10px; }
+  header.panel-head h1 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; letter-spacing: -.01em; }
+  header.panel-head p { margin: 0; color: var(--ink-soft); font-size: 13.5px; }
+
+  .clock { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 24px 14px; border-bottom: 1px solid var(--line); }
+  .clock output { font: 600 34px/1 "Montserrat", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .clock .speed { display: flex; gap: 4px; }
+
+  nav.tabs { display: flex; gap: 2px; padding: 10px 16px 0; border-bottom: 1px solid var(--line); }
+  nav.tabs button { border: 0; background: none; padding: 8px 10px 10px; font: inherit; font-size: 14px; color: var(--ink-soft); border-bottom: 2px solid transparent; cursor: pointer; }
+  nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+
+  .tabpanel { padding: 16px 24px 32px; overflow-y: auto; flex: 1; }
+  .tabpanel[hidden] { display: none; }
+  h2 { font-size: 14.5px; margin: 20px 0 8px; font-weight: 650; }
+  h2:first-child { margin-top: 4px; }
+  p.help { color: var(--ink-soft); font-size: 13px; margin: 4px 0 10px; }
+
+  button.btn, .seg button {
+    font: inherit; font-size: 13.5px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 6px 11px; border-radius: var(--radius-s); cursor: pointer;
+  }
+  button.btn:hover, .seg button:hover { border-color: #9aa1aa; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; padding: 4px 9px; font-size: 12.5px; }
+  .seg button:first-child { border-radius: var(--radius-s) 0 0 var(--radius-s); margin-left: 0; }
+  .seg button:last-child { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); position: relative; }
+  :focus-visible { outline: 2px solid #2b6fd6; outline-offset: 2px; }
+
+  .scenarios { display: grid; gap: 6px; }
+  .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .choices button { font: inherit; font-size: 13.5px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 7px 6px; border-radius: var(--radius-s); cursor: pointer; }
+  .choices button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .scenarios button { text-align: left; display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: baseline; }
+  .scenarios .t { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  ol.log { list-style: none; padding: 0; margin: 0; font-size: 13px; max-height: 240px; overflow-y: auto; border-top: 1px solid var(--line); }
+  ol.log li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e3e6ea; }
+  ol.log time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+
+  .field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .field input[type="time"], .field input[type="number"], .field input[type="text"], .field select {
+    font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-s); background: #fff; color: var(--ink);
+  }
+  .field input[type="number"] { width: 64px; }
+  .field input[type="text"] { width: 140px; }
+  .swatches { display: flex; gap: 6px; }
+  .swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .swatches button[aria-pressed="true"] { border-color: var(--ink); }
+
+  .sound { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #e3e6ea; }
+  .sound b { display: block; font-weight: 600; }
+  .sound span { color: var(--ink-soft); font-size: 13px; }
+  .rule { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; font-size: 13.5px; }
+  .rule dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; }
+  .rule dt { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rule dd { margin: 0; color: var(--ink-soft); }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<main class="stage">
+  <div class="puck" id="puck"><canvas id="screen" aria-label="Écran rond simulé. Cliquer pour toucher."></canvas></div>
+  <p class="caption" id="caption"><strong>Cliquer, c'est toucher l'écran.</strong> Sur le cadran du minuteur, glisser autour du cercle règle la durée.</p>
+</main>
+
+<aside>
+  <header class="panel-head">
+    <h1>Minuteur de bureau</h1>
+    <p>Maquette de l'écran rond : bonjour du matin, minuteur à secteur, rappel pour passer debout.</p>
+  </header>
+
+  <div class="clock">
+    <output id="simClock" aria-live="off">08:59</output>
+    <div class="speed seg" role="group" aria-label="Vitesse de la simulation">
+      <button data-speed="0">Pause</button>
+      <button data-speed="1" aria-pressed="true">×1</button>
+      <button data-speed="60">×60</button>
+      <button data-speed="600">×600</button>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="sim">Simuler</button>
+    <button role="tab" aria-selected="false" data-tab="settings">Réglages</button>
+    <button role="tab" aria-selected="false" data-tab="sounds">Sons</button>
+    <button role="tab" aria-selected="false" data-tab="hardware">Écran</button>
+  </nav>
+
+  <section class="tabpanel" data-panel="sim">
+    <h2>Aller à un moment de la journée</h2>
+    <p class="help">Chaque saut place l'horloge quelques secondes avant l'événement.</p>
+    <div class="scenarios" id="scenarios"></div>
+    <h2>Ce que l'écran a fait</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section class="tabpanel" data-panel="settings" hidden>
+    <h2>Heure sur l'horloge</h2>
+    <div class="choices" role="group" id="setHand">
+      <button data-v="digital">En chiffres</button><button data-v="fine">Fine</button><button data-v="dauphine">Dauphine</button><button data-v="baton">Bâton</button>
+      <button data-v="gare">Contrepoids</button><button data-v="dot">Pastille</button><button data-v="beam">Faisceau</button>
+    </div>
+
+    <h2>Le matin</h2>
+    <div class="field"><label for="setName">Prénom affiché</label><input type="text" id="setName"></div>
+    <div class="field"><label for="setCheckin">Heure du bonjour</label><input type="time" id="setCheckin"></div>
+
+    <h2>Passer debout</h2>
+    <p class="help">Le rappel tombe quelques minutes avant une heure pile ou une demie, pour monter le bureau avant le rendez-vous suivant. Il est muet : seul le bord de l'écran pulse.</p>
+    <div class="field"><label for="setAmFrom">Matin, pas avant</label><input type="time" id="setAmFrom"></div>
+    <div class="field"><label for="setAmTo">Matin, au plus tard</label><input type="time" id="setAmTo"></div>
+    <div class="field"><label for="setPmFrom">Après-midi, pas avant</label><input type="time" id="setPmFrom"></div>
+    <div class="field"><label for="setPmTo">Après-midi, au plus tard</label><input type="time" id="setPmTo"></div>
+    <div class="field"><label for="setLead">Minutes d'avance</label><input type="number" id="setLead" min="1" max="15"></div>
+    <div class="field"><span>Signal visuel</span>
+      <div class="seg" role="group" id="setStandStyle">
+        <button data-v="pulse">Pulsation</button><button data-v="blink">Clignotement</button><button data-v="comet">Comète</button>
+      </div>
+    </div>
+    <div class="field"><label for="setStandGiveUp">Arrêter de pulser après (min)</label><input type="number" id="setStandGiveUp" min="5" max="60"></div>
+    <div class="rule" id="standRule"></div>
+
+    <h2>Proposer un minuteur</h2>
+    <div class="field"><span>Quand une heure commence</span>
+      <div class="seg" role="group" id="setPrompt">
+        <button data-v="hour">Heure pile</button><button data-v="half">Pile et demie</button><button data-v="never">Jamais</button>
+      </div>
+    </div>
+    <div class="field"><label for="setPromptPreset">Minuteur proposé</label><select id="setPromptPreset"></select></div>
+
+    <h2>Créneaux focus</h2>
+    <p class="help">Au début d'un créneau focus de « Ma journée », un pomodoro démarre seul et remplit le créneau : une heure donne deux fois 25 + 5 minutes.</p>
+    <div class="field"><span>Lancer le pomodoro seul</span>
+      <div class="seg" role="group" id="setAutoFocus">
+        <button data-v="on">Oui</button><button data-v="off">Non</button>
+      </div>
+    </div>
+
+    <h2>Rendez-vous</h2>
+    <p class="help">Au début d'un rendez-vous, un minuteur jaune démarre seul pour toute sa durée. Il remplace un minuteur en cours, car l'heure du rendez-vous ne bouge pas.</p>
+    <div class="field"><span>Minuteur de rendez-vous</span>
+      <div class="seg" role="group" id="setAutoMeeting">
+        <button data-v="on">Oui</button><button data-v="off">Non</button>
+      </div>
+    </div>
+
+    <h2>Séquences</h2>
+    <div class="field"><label for="setPomoFocus">Pomodoro : focus (min)</label><input type="number" id="setPomoFocus" min="5" max="60"></div>
+    <div class="field"><label for="setPomoPause">Pomodoro : pause (min)</label><input type="number" id="setPomoPause" min="1" max="30"></div>
+    <div class="field"><label for="setPomoCycles">Pomodoro : nombre de focus</label><input type="number" id="setPomoCycles" min="1" max="8"></div>
+    <div class="field"><label for="setPomoLong">Pomodoro : longue pause finale (min)</label><input type="number" id="setPomoLong" min="0" max="30"></div>
+
+    <h2>Couleurs du secteur</h2>
+    <div class="field"><span>Focus</span><div class="swatches" id="swFocus"></div></div>
+    <div class="field"><span>Pause</span><div class="swatches" id="swPause"></div></div>
+
+    <h2>Remise à zéro</h2>
+    <button class="btn" id="resetAll">Revenir aux réglages par défaut</button>
+  </section>
+
+  <section class="tabpanel" data-panel="sounds" hidden>
+    <h2>Six sons proposés</h2>
+    <p class="help">Synthétisés dans le navigateur, sans fichier. Le bouton WAV exporte le son en 22 kHz mono, le format à embarquer dans le firmware.</p>
+    <div id="soundList"></div>
+    <h2>Quel son pour quel moment</h2>
+    <div id="soundMap"></div>
+    <div class="field"><label for="setVolume">Volume</label><input type="range" id="setVolume" min="0" max="100"></div>
+    <p class="help">Le rappel pour passer debout reste toujours silencieux.</p>
+  </section>
+
+  <section class="tabpanel" data-panel="hardware" hidden>
+    <h2>Quel écran simuler</h2>
+    <div class="field"><span>Carte</span>
+      <div class="seg" role="group" id="setBoard">
+        <button data-v="lcd">LCD 1.85B, 360 px</button><button data-v="amoled">AMOLED 1.75C, 466 px</button>
+      </div>
+    </div>
+    <p class="help">Les deux dalles ont presque la même taille physique ; l'AMOLED est plus fine et son noir est un vrai noir, alors que le rétroéclairage du LCD laisse un gris très sombre. La maquette rend ce noir différemment selon la carte.</p>
+    <p class="help">Le texte de l'écran utilise Montserrat, la police livrée avec LVGL : ce qui est affiché ici est reproductible sur la carte.</p>
+  </section>
+</aside>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ *
+ *  Réglages
+ * ------------------------------------------------------------------ */
+const COLORS = {
+  focus: [
+    { name: "Lilas", hex: "#9c8cf2" },
+    { name: "Indigo", hex: "#6f6ce8" },
+    { name: "Rouge minuteur", hex: "#e8453c" },
+    { name: "Ivoire", hex: "#ece6d6" },
+  ],
+  pause: [
+    { name: "Menthe", hex: "#5ed3b0" },
+    { name: "Lagune", hex: "#4ba3f5" },
+    { name: "Ivoire", hex: "#ece6d6" },
+  ],
+};
+const UI = {
+  bgAmoled: "#000000", bgLcd: "#0b0c0e",
+  text: "#f2f1ec", dim: "#8a8d93", faint: "#3a3d42",
+  free: "#24262a", meeting: "#f5a524", sun: "#efb45a", stand: "#ff5c4d", long: "#4ba3f5",
+};
+const DEFAULTS = {
+  name: "Olivier", checkin: "09:00",
+  amFrom: "09:30", amTo: "11:00", pmFrom: "14:30", pmTo: "16:00",
+  lead: 5, standStyle: "pulse", standGiveUp: 20, hand: "digital",
+  prompt: "hour", promptPreset: "pomodoro", autoFocus: "on", autoMeeting: "on",
+  pomoFocus: 25, pomoPause: 5, pomoCycles: 4, pomoLong: 15,
+  focusColor: "#9c8cf2", pauseColor: "#5ed3b0",
+  sounds: { start: "aube", focusEnd: "carillon", pauseEnd: "kalimba", done: "arpege", meetingEnd: "goutte" },
+  volume: 70, board: "lcd",
+};
+const STORE = "desk-timer-maquette-v2";
+let cfg = loadCfg();
+function loadCfg() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+    if (saved.checkin === "08:30") delete saved.checkin; // ancienne valeur par défaut
+    return { ...DEFAULTS, ...saved };
+  }
+  catch { return { ...DEFAULTS }; }
+}
+function saveCfg() { localStorage.setItem(STORE, JSON.stringify(cfg)); refreshDerived(); }
+
+/* Minuteurs proposés. Un minuteur est une suite de phases. */
+function presets() {
+  const pomo = [];
+  for (let i = 0; i < cfg.pomoCycles; i++) {
+    pomo.push({ kind: "focus", min: cfg.pomoFocus });
+    if (i < cfg.pomoCycles - 1) pomo.push({ kind: "pause", min: cfg.pomoPause });
+    else if (cfg.pomoLong > 0) pomo.push({ kind: "long", min: cfg.pomoLong });
+  }
+  return [
+    { id: "pomodoro", name: "Pomodoro", detail: `${cfg.pomoFocus}/${cfg.pomoPause} × ${cfg.pomoCycles}`, phases: pomo },
+    { id: "deep", name: "Travail profond", detail: "50/10 × 2", phases: [{ kind: "focus", min: 50 }, { kind: "pause", min: 10 }, { kind: "focus", min: 50 }, { kind: "pause", min: 10 }] },
+    { id: "focus25", name: "Un focus", detail: `${cfg.pomoFocus} min`, phases: [{ kind: "focus", min: cfg.pomoFocus }] },
+    { id: "sprint", name: "Sprint", detail: "15 min", phases: [{ kind: "focus", min: 15 }] },
+    { id: "free", name: "Libre", detail: "glisser pour régler", phases: [{ kind: "focus", min: 20 }] },
+  ];
+}
+const presetById = id => presets().find(p => p.id === id) || presets()[0];
+
+/* ------------------------------------------------------------------ *
+ *  Temps simulé
+ * ------------------------------------------------------------------ */
+const MIN = 60000;
+const sim = { now: todayAt(cfg.checkin) - 10 * 1000, speed: 1 }; // dix secondes avant le bonjour
+function todayAt(hhmm, base = Date.now()) {
+  const d = new Date(base); const [h, m] = hhmm.split(":").map(Number);
+  d.setHours(h, m, 0, 0); return d.getTime();
+}
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const pad = n => String(n).padStart(2, "0");
+const minuteOfDay = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const toMin = hhmm => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const fromMin = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+const dayKey = t => new Date(t).toDateString();
+
+/* ------------------------------------------------------------------ *
+ *  Journée : 24 créneaux d'une demi-heure de 8 h à 20 h,
+ *  disposés comme sur un cadran d'horloge (8 h et 20 h se rejoignent).
+ * ------------------------------------------------------------------ */
+const DAY_START = 8 * 60, SLOTS = 24;
+const day = {
+  key: dayKey(sim.now),
+  presence: "unknown",          // unknown | here | away
+  slots: defaultSlots(),         // free | meeting | focus
+  standDone: { am: false, pm: false },
+  log: [],
+};
+function defaultSlots() {
+  const s = Array(SLOTS).fill("free");
+  const set = (from, to, v) => { for (let m = toMin(from); m < toMin(to); m += 30) s[(m - DAY_START) / 30] = v; };
+  set("09:00", "10:00", "focus"); set("11:00", "11:30", "meeting"); set("14:00", "15:00", "meeting"); set("15:30", "17:00", "focus");
+  return s;
+}
+const slotAt = m => (m >= DAY_START && m < DAY_START + SLOTS * 30) ? day.slots[Math.floor((m - DAY_START) / 30)] : null;
+
+/* Calcul des rappels « passer debout ».
+   Dans chaque fenêtre, on vise le premier rendez-vous qui commence à une heure pile ou une
+   demie ; sans rendez-vous, la limite haute de la fenêtre. Le rappel tombe `lead` minutes avant. */
+function standPlan() {
+  const out = {};
+  for (const [k, from, to] of [["am", cfg.amFrom, cfg.amTo], ["pm", cfg.pmFrom, cfg.pmTo]]) {
+    const a = toMin(from), b = toMin(to);
+    let target = null, why = "aucun rendez-vous dans la fenêtre";
+    for (let m = Math.ceil(a / 30) * 30; m <= b; m += 30) {
+      if (slotAt(m) === "meeting" && slotAt(m - 30) !== "meeting") { target = m; why = "avant le rendez-vous de " + fromMin(m); break; }
+    }
+    if (target === null) target = Math.floor(b / 30) * 30;
+    // Ne pas sonner au milieu d'une réunion : reculer au début du bloc.
+    let at = target - cfg.lead;
+    while (slotAt(at) === "meeting" && at > a) { target -= 30; at = target - cfg.lead; why = "avant la réunion en cours"; }
+    out[k] = { at, target, why };
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Sons : synthèse Web Audio, utilisable en direct ou hors ligne (WAV)
+ * ------------------------------------------------------------------ */
+function env(g, t, peak, attack, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+function tone(ctx, out, t, f, dur, peak, { type = "sine", attack = 0.006, detune = 0 } = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = f; o.detune.value = detune;
+  env(g, t, peak, attack, dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
+  return o;
+}
+function fmBell(ctx, out, t, f, dur, peak) {
+  const car = ctx.createOscillator(), mod = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
+  car.frequency.value = f; mod.frequency.value = f * 3.5;
+  mg.gain.setValueAtTime(f * 1.6, t); mg.gain.exponentialRampToValueAtTime(1, t + dur * 0.7);
+  mod.connect(mg).connect(car.frequency);
+  env(g, t, peak, 0.004, dur); car.connect(g).connect(out);
+  car.start(t); mod.start(t); car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05);
+}
+const SOUNDS = {
+  aube: {
+    name: "Aube", desc: "accord doux qui monte, pour lancer", dur: 3,
+    play(ctx, out, t) {
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; lp.connect(out);
+      [293.66, 369.99, 440, 554.37].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.5 + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(g).connect(lp); o.start(t); o.stop(t + 2.7);
+      });
+      fmBell(ctx, out, t + 0.45, 1318.5, 2.2, 0.08);
+    },
+  },
+  carillon: {
+    name: "Carillon", desc: "trois clochettes qui montent", dur: 3,
+    play(ctx, out, t) { [783.99, 987.77, 1174.66].forEach((f, i) => fmBell(ctx, out, t + i * 0.16, f, 2.4, 0.16)); },
+  },
+  kalimba: {
+    name: "Kalimba", desc: "deux notes pincées, légères", dur: 1.8,
+    play(ctx, out, t) {
+      [[880, 0], [1318.5, 0.2]].forEach(([f, d]) => {
+        tone(ctx, out, t + d, f, 1.4, 0.22, { attack: 0.003 });
+        tone(ctx, out, t + d, f * 4.07, 0.12, 0.05, { attack: 0.001 });
+      });
+    },
+  },
+  goutte: {
+    name: "Goutte", desc: "deux gouttes d'eau, très court", dur: 1,
+    play(ctx, out, t) {
+      [[1500, 520, 0, 0.25], [1800, 700, 0.22, 0.14]].forEach(([f0, f1, d, p]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f0, t + d);
+        o.frequency.exponentialRampToValueAtTime(f1, t + d + 0.11); env(g, t + d, p, 0.004, 0.35);
+        o.connect(g).connect(out); o.start(t + d); o.stop(t + d + 0.4);
+      });
+    },
+  },
+  arpege: {
+    name: "Arpège", desc: "quatre notes de marimba qui montent, pour finir", dur: 2.6,
+    play(ctx, out, t) {
+      // Marimba : fondamentale ronde et partiel à 4× très bref. Do, mi, sol, do.
+      [[523.25, 0, 0.9], [659.25, 0.13, 0.9], [783.99, 0.26, 0.9], [1046.5, 0.39, 2.0]].forEach(([f, d, len]) => {
+        tone(ctx, out, t + d, f, len, 0.2, { attack: 0.004 });
+        tone(ctx, out, t + d, f * 3.93, 0.09, 0.05, { attack: 0.002 });
+      });
+      fmBell(ctx, out, t + 0.39, 2093, 1.6, 0.03); // reflet aigu sur la dernière note
+    },
+  },
+  vibra: {
+    name: "Vibraphone", desc: "accord doux qui tremble, pour finir", dur: 3.2,
+    play(ctx, out, t) {
+      const trem = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+      trem.gain.value = 0.75; lfo.frequency.value = 5.2; depth.gain.value = 0.25;
+      lfo.connect(depth).connect(trem.gain); trem.connect(out);
+      lfo.start(t); lfo.stop(t + 3.1);
+      [349.23, 440, 523.25, 659.25].forEach((f, i) => {
+        tone(ctx, trem, t + i * 0.07, f, 2.8, 0.12, { attack: 0.005 });
+        tone(ctx, trem, t + i * 0.07, f * 4, 0.25, 0.02, { attack: 0.002 });
+      });
+    },
+  },
+};
+cfg.sounds = { ...DEFAULTS.sounds, ...cfg.sounds };
+for (const k in cfg.sounds) if (!SOUNDS[cfg.sounds[k]]) cfg.sounds[k] = DEFAULTS.sounds[k];
+let actx = null, master = null;
+function audio() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.connect(actx.destination);
+    // iOS : jouer même si l'iPhone est en mode silencieux
+    if (navigator.audioSession) { try { navigator.audioSession.type = "playback"; } catch {} }
+  }
+  master.gain.value = (cfg.volume / 100) ** 2 * 1.4;
+  if (actx.state !== "running") actx.resume().catch(() => {});
+  return actx;
+}
+async function playSound(id) {
+  const s = SOUNDS[id]; if (!s) return;
+  const c = audio();
+  if (c.state !== "running") { try { await c.resume(); } catch {} }
+  s.play(c, master, c.currentTime + 0.05);
+}
+// Safari et iOS n'ouvrent le son que dans un vrai geste (click, touchend, touche) : on le
+// déverrouille au premier, avec un tampon muet.
+const UNLOCK_EVENTS = ["touchend", "click", "keydown"];
+function unlockAudio() {
+  const c = audio(), src = c.createBufferSource();
+  src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0);
+  c.resume().then(() => {
+    if (c.state === "running") UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+  }).catch(() => {});
+}
+UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlockAudio, true));
+async function exportWav(id) {
+  const s = SOUNDS[id], rate = 22050;
+  const off = new OfflineAudioContext(1, Math.ceil(rate * s.dur), rate);
+  const g = off.createGain(); g.gain.value = 1.2; g.connect(off.destination);
+  s.play(off, g, 0.01);
+  const buf = await off.startRendering(), data = buf.getChannelData(0);
+  const view = new DataView(new ArrayBuffer(44 + data.length * 2));
+  const w = (o, str) => [...str].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); view.setUint32(4, 36 + data.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  w(36, "data"); view.setUint32(40, data.length * 2, true);
+  data.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([view], { type: "audio/wav" })); a.download = `chime_${id}.wav`; a.click();
+}
+
+/* ------------------------------------------------------------------ *
+ *  État de l'appareil
+ * ------------------------------------------------------------------ */
+const dev = {
+  screen: "idle",     // idle | checkin | plan | picker | running | prompt | done | away
+  pickerIndex: 0, freeMin: 20,
+  timer: null,        // { preset, phases, idx, start, pausedAt }
+  stand: null,        // { slot, since, snoozeUntil }
+  prompt: null,       // { since }
+  lastDone: null,
+  menuOpen: false,
+  standOpen: false,  // carte « debout » ouverte par-dessus un minuteur
+};
+function log(msg) { day.log.unshift({ t: hm(sim.now), msg }); renderLog(); }
+function go(screen) { dev.screen = screen; dev.menuOpen = false; }
+
+// `at` : instant de départ, pour qu'un minuteur lancé par l'horloge parte pile à l'heure même si la
+// simulation accélérée a sauté plusieurs minutes dans la même image.
+function startTimer(preset, at = sim.now) {
+  const phases = preset.id === "free" ? [{ kind: "focus", min: dev.freeMin }] : preset.phases.map(p => ({ ...p }));
+  dev.timer = { preset, phases, idx: 0, start: at, pausedAt: null };
+  dev.prompt = null; go("running");
+  playSound(cfg.sounds.start);
+  log(`Minuteur lancé : ${preset.name}${preset.id === "free" ? ` ${dev.freeMin} min` : ""}`);
+}
+function phaseRemaining(tm = dev.timer) {
+  const now = tm.pausedAt ?? sim.now;
+  return tm.phases[tm.idx].min * MIN - (now - tm.start);
+}
+function stopTimer(reason) { log(reason); dev.timer = null; go("idle"); }
+
+/* Bloc de demi-heures consécutives du même type contenant la minute m. */
+function blockAt(m, kind) {
+  if (slotAt(m) !== kind) return null;
+  let start = Math.floor(m / 30) * 30, end = start + 30;
+  while (slotAt(start - 30) === kind) start -= 30;
+  while (slotAt(end) === kind) end += 30;
+  return { start, end };
+}
+const focusBlockAt = m => blockAt(m, "focus");
+/* Minuteur de rendez-vous : une seule phase jaune jusqu'à la fin du bloc. */
+function startMeeting(from, at = sim.now) {
+  const b = blockAt(from, "meeting"); if (!b) return;
+  if (dev.timer) log(`Minuteur ${dev.timer.preset.name.toLowerCase()} remplacé par le rendez-vous`);
+  dev.timer = null; dev.menuOpen = false;
+  startTimer({ id: "meeting", name: "Rendez-vous", detail: `jusqu'à ${fromMin(b.end)}`, phases: [{ kind: "meeting", min: b.end - from }] }, at);
+}
+/* Pomodoro qui remplit le créneau de `from` à sa fin : autant de cycles focus + pause qu'il en tient. */
+function startFocusBlock(from, at = sim.now) {
+  const b = focusBlockAt(from); if (!b) return;
+  const cycle = cfg.pomoFocus + cfg.pomoPause, n = Math.floor((b.end - from) / cycle);
+  if (n < 1) return;
+  if (dev.timer) { log(`Créneau focus ${fromMin(b.start)}–${fromMin(b.end)} : un minuteur tourne déjà, rien lancé`); return; }
+  const phases = [];
+  for (let i = 0; i < n; i++) phases.push({ kind: "focus", min: cfg.pomoFocus }, { kind: "pause", min: cfg.pomoPause });
+  startTimer({ id: "block", name: "Pomodoro", detail: `${cfg.pomoFocus}/${cfg.pomoPause} × ${n}`, phases }, at);
+  log(`Créneau focus jusqu'à ${fromMin(b.end)} : ${n} × ${cfg.pomoFocus}/${cfg.pomoPause} lancé seul`);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Planificateur : évalué à chaque minute simulée franchie
+ * ------------------------------------------------------------------ */
+let lastMinute = Math.floor(sim.now / MIN);
+function onMinute(t) {
+  if (dayKey(t) !== day.key) {
+    Object.assign(day, { key: dayKey(t), presence: "unknown", checkinAsked: false, standDone: { am: false, pm: false } });
+    log("Nouvelle journée");
+  }
+  const m = minuteOfDay(t);
+  // Le bonjour vient à l'heure prévue, ou dès que possible après (carte allumée en cours de journée).
+  if (m >= toMin(cfg.checkin) && m < DAY_START + SLOTS * 30 && day.presence === "unknown" && !day.checkinAsked && !dev.timer) {
+    day.checkinAsked = true;
+    go("checkin"); log("Bonjour affiché : « Tu es là ? »");
+  }
+  if (day.presence !== "here") return;
+
+  const plan = standPlan();
+  for (const k of ["am", "pm"]) {
+    if (m === plan[k].at && !day.standDone[k] && !dev.stand) {
+      dev.stand = { slot: k, since: t, snoozeUntil: null };
+      log(`Rappel debout (${k === "am" ? "matin" : "après-midi"}), ${plan[k].why}`);
+    }
+  }
+  if (dev.stand) {
+    if (dev.stand.snoozeUntil && t >= dev.stand.snoozeUntil) { dev.stand.snoozeUntil = null; log("Rappel debout repris"); }
+    if (t - dev.stand.since >= cfg.standGiveUp * MIN) {
+      log("Rappel debout abandonné sans réponse"); day.standDone[dev.stand.slot] = true; dev.stand = null; dev.standOpen = false;
+    }
+  }
+  if (cfg.autoFocus === "on" && m % 30 === 0 && slotAt(m) === "focus" && slotAt(m - 30) !== "focus") startFocusBlock(m, t);
+  if (cfg.autoMeeting === "on" && m % 30 === 0 && slotAt(m) === "meeting" && slotAt(m - 30) !== "meeting") startMeeting(m, t);
+  const boundary = m % 60 === 0 || (cfg.prompt === "half" && m % 30 === 0);
+  if (cfg.prompt !== "never" && boundary && !dev.timer && dev.screen === "idle" && slotAt(m) && slotAt(m) !== "meeting") {
+    dev.prompt = { since: t }; go("prompt"); log(`Proposition de minuteur à ${fromMin(m)}`);
+  }
+  if (dev.screen === "prompt" && dev.prompt && t - dev.prompt.since >= 3 * MIN) {
+    dev.prompt = null; go("idle"); log("Proposition ignorée, retour à l'horloge");
+  }
+}
+function tickTimer() {
+  const tm = dev.timer; if (!tm || tm.pausedAt) return;
+  while (dev.timer && phaseRemaining() <= 0) {
+    const ended = tm.phases[tm.idx], over = -phaseRemaining();
+    tm.idx++;
+    if (tm.idx >= tm.phases.length) {
+      const meeting = tm.preset.id === "meeting";
+      playSound(meeting ? cfg.sounds.meetingEnd : cfg.sounds.done);
+      const focusMin = tm.phases.filter(p => p.kind === "focus").reduce((a, p) => a + p.min, 0);
+      dev.lastDone = { meeting, name: tm.preset.name, count: tm.phases.filter(p => p.kind === "focus").length, focusMin };
+      dev.timer = null; log(meeting ? "Rendez-vous terminé" : `Séquence terminée : ${tm.preset.name}`);
+      dev.doneSince = performance.now(); go("done"); return;
+    }
+    tm.start = sim.now - over;
+    playSound(ended.kind === "focus" ? cfg.sounds.focusEnd : cfg.sounds.pauseEnd);
+    log(ended.kind === "focus" ? "Fin du focus, place à la pause" : "Fin de la pause, retour au focus");
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Rendu de l'écran (unités logiques : 360 × 360, centre 180,180)
+ * ------------------------------------------------------------------ */
+const cv = document.getElementById("screen"), g = cv.getContext("2d");
+const C = 180, R = 180;
+let hits = [];
+const TAU = Math.PI * 2;
+// angle 0 = midi, sens horaire
+const pt = (a, r) => [C + Math.sin(a) * r, C - Math.cos(a) * r];
+
+function resize() {
+  const px = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+}
+function font(size, weight = 500) { return `${weight} ${size}px Montserrat, "Avenir Next", sans-serif`; }
+function txt(s, x, y, size, { weight = 500, color = UI.text, align = "center", base = "middle", spacing = 0 } = {}) {
+  g.font = font(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = base;
+  if ("letterSpacing" in g) g.letterSpacing = spacing + "px";
+  g.fillText(s, x, y);
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+}
+function arc(a0, a1, r, width, color, cap = "butt") {
+  g.beginPath(); g.arc(C, C, r, a0 - Math.PI / 2, a1 - Math.PI / 2); g.lineWidth = width; g.strokeStyle = color; g.lineCap = cap; g.stroke();
+}
+function sector(a0, a1, r, color) {
+  g.beginPath(); g.moveTo(C, C); g.arc(C, C, r, a0 - Math.PI / 2, a1 - Math.PI / 2); g.closePath(); g.fillStyle = color; g.fill();
+}
+function disc(x, y, r, color) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = color; g.fill(); }
+function pill(x, y, w, h, color, label, { text = "#111", size = 15, weight = 600, outline = false } = {}) {
+  g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  if (outline) { g.lineWidth = 1.5; g.strokeStyle = color; g.stroke(); } else { g.fillStyle = color; g.fill(); }
+  txt(label, x, y + 1, size, { weight, color: outline ? color : text });
+}
+const onRect = (x, y, w, h, fn) => hits.push({ x: x - w / 2, y: y - h / 2, w, h, fn });
+const onCircle = (x, y, r, fn) => hits.push({ cx: x, cy: y, r, fn });
+
+/* Couronne de la journée : 24 demi-heures sur un cadran de 12 h, 8 h en bas à gauche. */
+const slotAngle = i => ((8 + i / 2) % 12) / 12 * TAU;
+function slotColor(v) { return v === "meeting" ? UI.meeting : v === "focus" ? cfg.focusColor : UI.free; }
+let hatch = null;
+function hatchPattern() {
+  if (hatch) return hatch;
+  const p = document.createElement("canvas"); p.width = p.height = 6;
+  const h = p.getContext("2d");
+  h.strokeStyle = "rgba(0,0,0,.78)"; h.lineWidth = 2.2;
+  h.beginPath(); h.moveTo(-1, 7); h.lineTo(7, -1); h.moveTo(-1, 1); h.lineTo(1, -1); h.moveTo(5, 7); h.lineTo(7, 5); h.stroke();
+  return (hatch = g.createPattern(p, "repeat"));
+}
+function dayRing(r, w, { showNow = true, showStand = true } = {}) {
+  const gap = 0.012;
+  const nowM = minuteOfDay(sim.now);
+  for (let i = 0; i < SLOTS; i++) {
+    const a0 = slotAngle(i), a1 = a0 + TAU / 24;
+    arc(a0 + gap, a1 - gap, r, w, slotColor(day.slots[i]));
+  }
+  // Le temps écoulé est assombri et hachuré jusqu'à la minute en cours.
+  const elapsed = Math.max(0, Math.min(SLOTS * 30, nowM - DAY_START));
+  if (elapsed > 0) {
+    const a0 = slotAngle(0), a1 = a0 + elapsed / (SLOTS * 30) * TAU;
+    arc(a0, a1, r, w + 1, "rgba(0,0,0,.35)");
+    arc(a0, a1, r, w + 1, hatchPattern());
+  }
+  if (showStand && day.presence === "here") {
+    const plan = standPlan();
+    for (const k of ["am", "pm"]) {
+      const m = plan[k].at, a = ((m / 60) % 12) / 12 * TAU, [x, y] = pt(a, r + w / 2 + 6);
+      disc(x, y, 3.2, day.standDone[k] ? UI.faint : UI.stand);
+    }
+  }
+  if (showNow && nowM >= DAY_START && nowM < DAY_START + SLOTS * 30) {
+    const a = ((nowM / 60) % 12) / 12 * TAU, [x1, y1] = pt(a, r - w / 2 - 2), [x2, y2] = pt(a, r + w / 2 + 2);
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineWidth = 3; g.strokeStyle = UI.text; g.lineCap = "round"; g.stroke();
+  }
+}
+
+/* Cadran façon minuteur à secteur : 60 minutes, 0 en haut, graduations dans le sens antihoraire. */
+function timerFace(minutes, color, { r = 128, labels = true, skip = [] } = {}) {
+  for (let i = 0; i < 60; i++) {
+    const a = -i / 60 * TAU, big = i % 5 === 0;
+    const [x1, y1] = pt(a, r + 8), [x2, y2] = pt(a, r + (big ? 18 : 13));
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineWidth = big ? 2 : 1; g.strokeStyle = big ? "#6b6f76" : "#3a3d42"; g.stroke();
+    if (labels && big && !skip.includes(i)) { const [lx, ly] = pt(a, r + 31); txt(String(i), lx, ly, 11, { color: UI.dim, weight: 500 }); }
+  }
+  disc(C, C, r, "#141518");
+  const m = Math.max(0, Math.min(60, minutes));
+  if (m > 0) sector(-m / 60 * TAU, 0, r, color);
+  // bord net du secteur
+  if (m > 0 && m < 60) {
+    const [ex, ey] = pt(-m / 60 * TAU, r);
+    g.beginPath(); g.moveTo(C, C); g.lineTo(ex, ey); g.lineWidth = 2; g.strokeStyle = "rgba(0,0,0,.35)"; g.stroke();
+  }
+}
+
+function standOverlay(t) {
+  if (!dev.stand || dev.stand.snoozeUntil) return;
+  const ph = (t / 1000);
+  g.save();
+  if (cfg.standStyle === "comet") {
+    const a = (ph * 0.55 % 1) * TAU;
+    for (let i = 0; i < 24; i++) { g.globalAlpha = (1 - i / 24) * 0.95; arc(a - (i + 1) * 0.045, a - i * 0.045, R - 7, 10, UI.stand); }
+  } else {
+    const alpha = cfg.standStyle === "blink" ? (Math.floor(ph * 1.2) % 2 ? 1 : 0.08) : 0.18 + 0.82 * (0.5 - 0.5 * Math.cos(ph * TAU / 2.2));
+    g.globalAlpha = alpha; arc(0, TAU, R - 7, 12, UI.stand);
+    g.globalAlpha = alpha * 0.35; arc(0, TAU, R - 18, 10, UI.stand);
+  }
+  g.restore();
+}
+
+const fmtRemain = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+const phaseName = k => ({ focus: "Focus", long: "Longue pause", meeting: "Rendez-vous" })[k] || "Pause";
+const phaseColor = k => ({ focus: cfg.focusColor, long: UI.long, meeting: UI.meeting })[k] || cfg.pauseColor;
+
+function drawScreen(t) {
+  resize();
+  const k = cv.width / 360;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  hits = [];
+  const lcd = cfg.board === "lcd";
+  g.fillStyle = lcd ? UI.bgLcd : UI.bgAmoled; g.fillRect(0, 0, 360, 360);
+
+  // Le rappel debout prend la main, sauf pendant le bonjour et le choix de la journée.
+  // Pendant un minuteur, le cadran reste visible : seul le bord pulse, et toucher ouvre la carte.
+  const standCard = dev.stand && !dev.stand.snoozeUntil && !["checkin", "plan"].includes(dev.screen) && (!dev.timer || dev.standOpen);
+  if (standCard) drawStand(t);
+  else ({ idle: drawIdle, checkin: drawCheckin, plan: drawPlan, picker: drawPicker, running: drawRunning, prompt: drawPrompt, done: drawDone, away: drawAway })[dev.screen](t);
+  standOverlay(t);
+
+  if (lcd) { // halo du rétroéclairage
+    const grd = g.createRadialGradient(C, C, 120, C, C, R); grd.addColorStop(0, "rgba(255,255,255,0)"); grd.addColorStop(1, "rgba(120,130,150,.05)");
+    g.fillStyle = grd; g.fillRect(0, 0, 360, 360);
+  }
+}
+
+/* Petites icônes au trait pour l'horloge. */
+function iconDay(x, y, color) {
+  // lever de soleil : demi-soleil posé sur l'horizon, cinq rayons
+  const hy = y + 4;
+  g.beginPath(); g.arc(x, hy, 5.5, Math.PI, 0); g.closePath(); g.fillStyle = UI.sun; g.fill();
+  g.strokeStyle = UI.sun; g.lineWidth = 1.6; g.lineCap = "round";
+  for (const deg of [-90, -55, -125, -20, -160]) {
+    const r = deg * Math.PI / 180;
+    g.beginPath(); g.moveTo(x + Math.cos(r) * 8.5, hy + Math.sin(r) * 8.5); g.lineTo(x + Math.cos(r) * 11, hy + Math.sin(r) * 11); g.stroke();
+  }
+  g.strokeStyle = color; g.beginPath(); g.moveTo(x - 11, hy); g.lineTo(x + 11, hy); g.stroke();
+}
+function iconTimer(x, y, color) {
+  g.beginPath(); g.arc(x, y, 9, 0, TAU); g.lineWidth = 1.6; g.strokeStyle = color; g.stroke();
+  g.beginPath(); g.moveTo(x, y); g.arc(x, y, 6.5, -Math.PI / 2 - TAU * 0.3, -Math.PI / 2); g.closePath(); g.fillStyle = cfg.focusColor; g.fill();
+}
+function iconButton(x, y, draw, fn) {
+  disc(x, y, 19, "#16171a");
+  draw(x, y, UI.dim);
+  onCircle(x, y, 24, fn);
+}
+
+function drawIdle() {
+  // Cadran de montre : couronne de la journée, graduations des heures, une seule aiguille.
+  dayRing(160, 14);
+  for (let h = 8; h <= 20; h++) {
+    const a = ((h % 12) / 12) * TAU, [x1, y1] = pt(a, 147), [x2, y2] = pt(a, 137);
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineWidth = 2; g.strokeStyle = "#6b6f76"; g.lineCap = "round"; g.stroke();
+    if (h % 3 === 0 && h < 20) { const [lx, ly] = pt(a, 122); txt(h + "h", lx, ly, 12, { color: UI.dim, weight: 500 }); }
+  }
+
+  // prochain événement, discret, en haut du cadran
+  const m = minuteOfDay(sim.now), cands = [];
+  if (day.presence === "here") {
+    const plan = standPlan();
+    for (const k of ["am", "pm"]) if (!day.standDone[k] && plan[k].at > m) cands.push([plan[k].at, "Debout", UI.stand]);
+    for (let x = Math.ceil((m + 1) / 30) * 30; x < DAY_START + SLOTS * 30; x += 30)
+      if (slotAt(x) === "meeting" && slotAt(x - 30) !== "meeting") { cands.push([x, "Rendez-vous", UI.meeting]); break; }
+    if (cfg.autoFocus === "on")
+      for (let x = Math.ceil((m + 1) / 30) * 30; x < DAY_START + SLOTS * 30; x += 30)
+        if (slotAt(x) === "focus" && slotAt(x - 30) !== "focus") { cands.push([x, "Pomodoro", cfg.focusColor]); break; }
+  }
+  const next = cands.sort((a, b) => a[0] - b[0])[0];
+  // Heure en chiffres au centre, le prochain événement dessous ; avec une aiguille, il passe en haut.
+  const digital = cfg.hand === "digital";
+  if (digital) txt(hm(sim.now), C, 162, 65, { weight: 300, spacing: -1 });
+  const eventY = digital ? 212 : 108;
+  if (next) {
+    const label = `${next[1]} ${fromMin(next[0])}`;
+    g.font = font(12, 500); const w = g.measureText(label).width;
+    disc(C - w / 2 - 4, eventY, 3.5, next[2]);
+    txt(label, C + 5, eventY, 12, { color: UI.text });
+  }
+
+  // deux petites icônes en bas
+  const here = day.presence === "here";
+  const iconY = digital ? 262 : 248;
+  iconButton(C - 48, iconY, iconDay, () => go(here ? "plan" : "checkin"));
+  iconButton(C + 48, iconY, iconTimer, () => go("picker"));
+
+  // aiguille des heures
+  const nowM = minuteOfDay(sim.now);
+  if (!digital) drawHand(cfg.hand, ((nowM / 60) % 12) / 12 * TAU);
+}
+
+/* Aiguilles au choix. Le repère tourne avec l'angle : x vers la droite de l'aiguille, -y vers sa pointe. */
+function drawHand(style, a) {
+  g.save(); g.translate(C, C); g.rotate(a);
+  const poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
+  g.lineCap = "round";
+  if (style === "dauphine") {
+    // feuille à facettes : une moitié éclairée, l'autre dans l'ombre
+    poly([[0, -126], [-6.5, -26], [0, 12]], UI.text);
+    poly([[0, -126], [6.5, -26], [0, 12]], "#a9aaa5");
+    g.restore(); disc(C, C, 4, "#000"); disc(C, C, 2.2, "#a9aaa5"); return;
+  }
+  if (style === "baton") {
+    poly([[-3.2, 14], [3.2, 14], [2.2, -124], [-2.2, -124]], UI.text);
+    poly([[-2.2, -124], [2.2, -124], [2.1, -104], [-2.1, -104]], UI.sun); // pointe jaune
+    g.restore(); disc(C, C, 6, UI.text); disc(C, C, 2.5, "#000"); return;
+  }
+  if (style === "gare") {
+    // aiguille d'horloge de gare : trait fin et contrepoids en anneau
+    g.beginPath(); g.moveTo(0, 34); g.lineTo(0, -128); g.lineWidth = 2.2; g.strokeStyle = UI.text; g.stroke();
+    g.beginPath(); g.arc(0, 26, 7, 0, TAU); g.lineWidth = 2.2; g.stroke();
+    g.restore(); disc(C, C, 3.5, UI.text); return;
+  }
+  if (style === "dot") {
+    // pas d'aiguille : une pastille qui fait le tour, juste sous les graduations
+    g.restore(); const [x, y] = pt(a, 128); disc(x, y, 7, UI.text); disc(C, C, 2.5, "#3a3d42"); return;
+  }
+  if (style === "beam") {
+    // faisceau de lumière qui part du centre
+    const grd = g.createLinearGradient(0, 0, 0, -132);
+    grd.addColorStop(0, "rgba(242,241,236,0)"); grd.addColorStop(1, "rgba(242,241,236,.38)");
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 132, -Math.PI / 2 - 0.11, -Math.PI / 2 + 0.11); g.closePath(); g.fillStyle = grd; g.fill();
+    g.beginPath(); g.moveTo(0, -60); g.lineTo(0, -132); g.lineWidth = 2; g.strokeStyle = UI.text; g.stroke();
+    g.restore(); return;
+  }
+  // fine (par défaut)
+  g.beginPath(); g.moveTo(0, 12); g.lineTo(0, -128); g.lineWidth = 3; g.strokeStyle = UI.text; g.stroke();
+  g.restore(); disc(C, C, 5, UI.text); disc(C, C, 2, "#000");
+}
+
+function drawCheckin(t) {
+  const breathe = 0.5 + 0.5 * Math.sin(t / 900);
+  g.globalAlpha = 0.25 + 0.2 * breathe; arc(0, TAU, 150, 2, cfg.focusColor); g.globalAlpha = 1;
+  txt(`Bonjour ${cfg.name}`, C, 108, 22, { weight: 500, color: UI.dim });
+  txt("Tu es là ?", C, 152, 38, { weight: 600 });
+  disc(C, 232, 46, cfg.focusColor);
+  txt("Oui", C, 233, 20, { weight: 700, color: "#141414" });
+  onCircle(C, 232, 50, () => { day.presence = "here"; log("Présence confirmée"); go("plan"); });
+  txt("Pas aujourd'hui", C, 305, 13, { color: UI.dim });
+  onRect(C, 305, 140, 28, () => { day.presence = "away"; log("Absent aujourd'hui : rappels coupés"); go("away"); });
+}
+
+function drawPlan() {
+  dayRing(150, 30);
+  // libellés d'heures
+  for (const h of [9, 12, 15, 18]) { const [x, y] = pt(((h % 12) / 12) * TAU, 117); txt(h + "h", x, y, 11, { color: UI.dim }); }
+  // zones touchables des créneaux
+  for (let i = 0; i < SLOTS; i++) hits.push({ ring: [128, 172], a0: slotAngle(i), a1: slotAngle(i) + TAU / 24, fn: () => {
+    const order = ["free", "meeting", "focus"]; day.slots[i] = order[(order.indexOf(day.slots[i]) + 1) % 3]; refreshDerived();
+  } });
+  txt("Ma journée", C, 112, 19, { weight: 600 });
+  txt("Toucher un créneau", C, 134, 11.5, { color: UI.dim });
+  // légende
+  const leg = [["Réunion", UI.meeting], ["Focus", cfg.focusColor], ["Libre", "#55585e"]];
+  g.font = font(11, 500);
+  const widths = leg.map(([l]) => 13 + g.measureText(l).width), total = widths.reduce((a, b) => a + b, 0) + 14 * (leg.length - 1);
+  let lx = C - total / 2;
+  leg.forEach(([l, c], i) => { disc(lx + 4.5, 162, 4.5, c); txt(l, lx + 13, 162, 11, { align: "left", color: UI.text }); lx += widths[i] + 14; });
+  const plan = standPlan();
+  disc(C - 70, 192, 4.5, UI.stand);
+  txt(`Debout ${fromMin(plan.am.at)} et ${fromMin(plan.pm.at)}`, C - 60, 192, 12.5, { align: "left" });
+  pill(C, 240, 128, 40, UI.text, "C'est parti", { size: 15 });
+  onRect(C, 240, 128, 40, () => {
+    log(`Journée validée, debout à ${fromMin(plan.am.at)} et ${fromMin(plan.pm.at)}`); go("idle");
+    // Déjà dans un créneau focus : le pomodoro part tout de suite pour le temps restant.
+    if (cfg.autoFocus === "on" && !dev.timer) startFocusBlock(minuteOfDay(sim.now));
+  });
+}
+
+function pickerPreset() { return presets()[dev.pickerIndex]; }
+function pickerMinutes() { const p = pickerPreset(); return p.id === "free" ? dev.freeMin : p.phases[0].min; }
+function drawPicker() {
+  const p = pickerPreset();
+  timerFace(pickerMinutes(), cfg.focusColor, { r: 108, skip: [0, 25, 30, 35] });
+  disc(C, C, 46, "#000");
+  txt(String(pickerMinutes()), C, C - 8, 30, { weight: 600 });
+  txt("Lancer", C, C + 19, 11.5, { color: cfg.focusColor, weight: 600 });
+  onCircle(C, C, 46, () => startTimer(p));
+  // nom et sélecteur
+  g.fillStyle = "rgba(0,0,0,.78)"; g.beginPath(); g.roundRect(C - 96, 280, 192, 58, 26); g.fill();
+  txt(p.name, C, 296, 14.5, { weight: 600 });
+  txt(p.detail, C, 313, 11, { color: UI.dim });
+  txt("‹", C - 82, 308, 26, { weight: 400, color: UI.text }); txt("›", C + 82, 308, 26, { weight: 400, color: UI.text });
+  onRect(C - 80, 308, 40, 44, () => { dev.pickerIndex = (dev.pickerIndex + presets().length - 1) % presets().length; });
+  onRect(C + 80, 308, 40, 44, () => { dev.pickerIndex = (dev.pickerIndex + 1) % presets().length; });
+  // séquence en petits segments
+  if (p.phases.length > 1) seqBar(p.phases, -1, 328, 100);
+  txt("×", C, 40, 24, { color: UI.dim, weight: 400 }); onCircle(C, 40, 22, () => go("idle"));
+}
+function seqBar(phases, current, y, w = 120) {
+  const total = phases.reduce((a, p) => a + p.min, 0); let x = C - w / 2;
+  phases.forEach((ph, i) => {
+    const pw = ph.min / total * w;
+    g.globalAlpha = i < current ? 0.3 : 1;
+    g.fillStyle = phaseColor(ph.kind); g.beginPath(); g.roundRect(x + 1, y - 3, Math.max(2, pw - 2), 6, 3); g.fill();
+    if (i === current) { g.globalAlpha = 1; g.fillStyle = UI.text; g.beginPath(); g.roundRect(x + 1, y + 6, Math.max(2, pw - 2), 2, 1); g.fill(); }
+    x += pw;
+  });
+  g.globalAlpha = 1;
+}
+
+function drawRunning() {
+  const tm = dev.timer, ph = tm.phases[tm.idx], rem = phaseRemaining();
+  timerFace(rem / MIN, phaseColor(ph.kind), { r: 118, skip: tm.phases.length > 1 ? [30] : [] });
+  disc(C, C, 44, "#000");
+  txt(fmtRemain(rem), C, C - 4, 22, { weight: 600 });
+  const standing = dev.stand && !dev.stand.snoozeUntil;
+  txt(standing ? "Debout ?" : tm.pausedAt ? "en pause" : phaseName(ph.kind), C, C + 19, 11, { color: standing ? UI.stand : tm.pausedAt ? cfg.focusColor : UI.dim, weight: standing ? 600 : 500 });
+  if (tm.phases.length > 1) seqBar(tm.phases, tm.idx, 330);
+  onCircle(C, C, 180, () => { if (standing) dev.standOpen = true; else dev.menuOpen = !dev.menuOpen; });
+  if (dev.menuOpen) {
+    g.fillStyle = "rgba(0,0,0,.82)"; g.beginPath(); g.arc(C, C, R, 0, TAU); g.fill();
+    hits = [];
+    pill(C, 128, 150, 40, UI.text, tm.pausedAt ? "Reprendre" : "Mettre en pause");
+    onRect(C, 128, 150, 40, () => {
+      if (tm.pausedAt) { tm.start += sim.now - tm.pausedAt; tm.pausedAt = null; log("Minuteur repris"); }
+      else { tm.pausedAt = sim.now; log("Minuteur en pause"); }
+      dev.menuOpen = false;
+    });
+    if (tm.idx < tm.phases.length - 1) {
+      pill(C, 180, 150, 40, UI.text, "Phase suivante", { outline: true });
+      onRect(C, 180, 150, 40, () => { tm.start = sim.now - tm.phases[tm.idx].min * MIN; tm.pausedAt = null; dev.menuOpen = false; });
+    }
+    pill(C, 232, 150, 40, UI.stand, "Arrêter", { outline: true });
+    onRect(C, 232, 150, 40, () => stopTimer("Minuteur arrêté"));
+    txt("Fermer", C, 290, 13, { color: UI.dim }); onRect(C, 290, 100, 30, () => { dev.menuOpen = false; });
+  }
+}
+
+function drawPrompt(t) {
+  const p = presetById(cfg.promptPreset);
+  const m = minuteOfDay(dev.prompt.since);
+  g.globalAlpha = 0.5; timerFace(p.phases[0].min, cfg.focusColor, { r: 112, labels: false }); g.globalAlpha = 1;
+  g.fillStyle = "rgba(0,0,0,.6)"; g.beginPath(); g.arc(C, C, R, 0, TAU); g.fill();
+  txt(fromMin(m), C, 96, 18, { color: UI.dim, weight: 500 });
+  txt("On lance un", C, 134, 24, { weight: 500 });
+  txt(`${p.name.toLowerCase()} ?`, C, 164, 24, { weight: 600 });
+  txt(p.detail, C, 192, 12.5, { color: UI.dim });
+  pill(C, 238, 132, 42, cfg.focusColor, "Lancer", { size: 16 });
+  onRect(C, 238, 132, 42, () => startTimer(p));
+  txt("Choisir un autre", C, 284, 13, { color: UI.text }); onRect(C, 284, 150, 26, () => { dev.prompt = null; go("picker"); });
+  txt("Plus tard", C, 312, 13, { color: UI.dim }); onRect(C, 312, 120, 26, () => { dev.prompt = null; log("Proposition refusée"); go("idle"); });
+  // compte à rebours de la proposition (3 min)
+  const left = 1 - (sim.now - dev.prompt.since) / (3 * MIN);
+  arc(0, TAU * left, 172, 3, "#3a3d42", "round");
+}
+
+const DONE_SHOW_MS = 5000; // temps réel, même quand la simulation est accélérée
+function drawDone(t) {
+  const d = dev.lastDone;
+  const left = 1 - (t - (dev.doneSince ?? t)) / DONE_SHOW_MS;
+  if (left <= 0) { go("idle"); return drawIdle(); }
+  arc(0, TAU * left, 172, 3, "#3a3d42", "round");
+  onCircle(C, C, 180, () => go("idle"));
+  disc(C, 120, 34, d.meeting ? UI.meeting : cfg.pauseColor);
+  g.beginPath(); g.moveTo(C - 14, 120); g.lineTo(C - 4, 131); g.lineTo(C + 15, 110); g.lineWidth = 5; g.strokeStyle = "#0b0b0b"; g.lineCap = "round"; g.lineJoin = "round"; g.stroke();
+  txt(d.meeting ? "Rendez-vous terminé" : "Séquence terminée", C, 186, 21, { weight: 600 });
+  if (!d.meeting) txt(`${d.count} focus, ${d.focusMin} min de travail`, C, 214, 13.5, { color: UI.dim });
+}
+
+function drawAway() {
+  txt(hm(sim.now), C, C - 6, 40, { weight: 300, color: "#55585e" });
+  txt("Rappels coupés aujourd'hui", C, C + 30, 11.5, { color: "#55585e" });
+  onCircle(C, C, 150, () => { day.presence = "here"; log("Finalement présent"); go("plan"); });
+}
+
+function drawStand(t) {
+  const plan = standPlan()[dev.stand.slot];
+  // silhouette debout, tracée au trait
+  const x = C, y = 112;
+  g.strokeStyle = UI.stand; g.lineWidth = 5; g.lineCap = "round"; g.lineJoin = "round";
+  disc(x, y - 30, 9, UI.stand);
+  g.beginPath(); g.moveTo(x, y - 16); g.lineTo(x, y + 18); g.moveTo(x, y - 8); g.lineTo(x - 16, y + 6); g.moveTo(x, y - 8); g.lineTo(x + 16, y + 6);
+  g.moveTo(x, y + 18); g.lineTo(x - 11, y + 42); g.moveTo(x, y + 18); g.lineTo(x + 11, y + 42); g.stroke();
+  txt("On passe debout ?", C, 186, 23, { weight: 600 });
+  txt(`Bureau monté avant ${fromMin(plan.target)}`, C, 213, 13, { color: UI.dim });
+  if (dev.timer) txt(`${phaseName(dev.timer.phases[dev.timer.idx].kind)} en cours, encore ${fmtRemain(phaseRemaining())}`, C, 234, 11.5, { color: UI.dim });
+  pill(C, 268, 136, 40, UI.stand, "C'est fait", { size: 15 });
+  onRect(C, 268, 136, 40, () => { day.standDone[dev.stand.slot] = true; log("Debout : c'est fait"); dev.stand = null; dev.standOpen = false; });
+  txt("Dans 5 min", C, 312, 13, { color: UI.dim });
+  onRect(C, 312, 110, 28, () => { dev.stand.snoozeUntil = sim.now + 5 * MIN; dev.standOpen = false; log("Rappel debout repoussé de 5 min"); });
+}
+
+/* ------------------------------------------------------------------ *
+ *  Toucher
+ * ------------------------------------------------------------------ */
+let drag = null;
+function toLogical(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 360, (e.clientY - r.top) / r.height * 360]; }
+function dialMinutes(x, y) { // 0 en haut, sens antihoraire
+  let a = Math.atan2(x - C, -(y - C)); a = (-a + TAU) % TAU;
+  return Math.max(1, Math.min(60, Math.round(a / TAU * 60) || 60));
+}
+cv.addEventListener("pointerdown", e => {
+  const [x, y] = toLogical(e), d = Math.hypot(x - C, y - C);
+  if (dev.screen === "picker" && !(dev.stand && !dev.stand.snoozeUntil) && d > 50 && d < 128 && y < 280) {
+    drag = true; cv.setPointerCapture(e.pointerId);
+    dev.pickerIndex = presets().findIndex(p => p.id === "free"); dev.freeMin = dialMinutes(x, y);
+  }
+});
+cv.addEventListener("pointermove", e => { if (drag) { const [x, y] = toLogical(e); dev.freeMin = dialMinutes(x, y); } });
+cv.addEventListener("pointerup", e => {
+  if (drag) { drag = null; return; }
+  const [x, y] = toLogical(e);
+  for (let i = hits.length - 1; i >= 0; i--) {
+    const h = hits[i];
+    let ok = false;
+    if (h.r !== undefined) ok = Math.hypot(x - h.cx, y - h.cy) <= h.r;
+    else if (h.ring) {
+      const d = Math.hypot(x - C, y - C); let a = Math.atan2(x - C, -(y - C)); if (a < 0) a += TAU;
+      const a0 = h.a0 % TAU, a1 = a0 + (h.a1 - h.a0);
+      ok = d >= h.ring[0] && d <= h.ring[1] && ((a >= a0 && a < a1) || (a + TAU >= a0 && a + TAU < a1));
+    } else ok = x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
+    if (ok) { h.fn(); renderLog(); return; }
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ *  Boucle
+ * ------------------------------------------------------------------ */
+let lastReal = performance.now();
+function frame(now) {
+  const dt = now - lastReal; lastReal = now;
+  sim.now += dt * sim.speed;
+  const curMinute = Math.floor(sim.now / MIN);
+  for (let m = lastMinute + 1; m <= curMinute && m - lastMinute < 2000; m++) onMinute(m * MIN);
+  lastMinute = curMinute;
+  tickTimer();
+  drawScreen(now);
+  document.getElementById("simClock").textContent = hm(sim.now) + ":" + pad(new Date(sim.now).getSeconds());
+  requestAnimationFrame(frame);
+}
+
+function jumpTo(hhmm, secondsBefore = 4, prep) {
+  sim.now = todayAt(hhmm, sim.now) - secondsBefore * 1000;
+  lastMinute = Math.floor(sim.now / MIN);
+  dev.prompt = null; dev.menuOpen = false;
+  if (prep) prep();
+  if (!["running"].includes(dev.screen) || !dev.timer) go(dev.timer ? "running" : (day.presence === "away" ? "away" : "idle"));
+  log(`Saut à ${hhmm}`);
+}
+function ensureHere() { if (day.presence !== "here") { day.presence = "here"; } }
+
+function firstFocus() {
+  const i = day.slots.findIndex((v, k) => v === "focus" && day.slots[k - 1] !== "focus");
+  return i < 0 ? null : DAY_START + i * 30;
+}
+function firstMeeting() {
+  const i = day.slots.findIndex((v, k) => v === "meeting" && day.slots[k - 1] !== "meeting");
+  return i < 0 ? null : DAY_START + i * 30;
+}
+function scenarios() {
+  const plan = standPlan();
+  return [
+    { t: cfg.checkin, label: "Bonjour du matin", run: () => jumpTo(cfg.checkin, 3, () => { day.presence = "unknown"; day.checkinAsked = false; day.standDone = { am: false, pm: false }; dev.stand = null; dev.timer = null; }) },
+    ...(firstFocus() === null ? [] : [{ t: fromMin(firstFocus()), label: "Début d'un créneau focus : pomodoro lancé seul", run: () => jumpTo(fromMin(firstFocus()), 3, () => { ensureHere(); dev.timer = null; dev.stand = null; }) }]),
+    ...(firstMeeting() === null ? [] : [{ t: fromMin(firstMeeting()), label: "Début d'un rendez-vous : minuteur jaune", run: () => jumpTo(fromMin(firstMeeting()), 3, () => { ensureHere(); dev.timer = null; dev.stand = null; day.standDone.am = true; }) }]),
+    { t: "10:00", label: "Une heure commence : proposition de minuteur", run: () => jumpTo("10:00", 3, () => { ensureHere(); dev.timer = null; dev.stand = null; }) },
+    { t: fromMin(plan.am.at), label: "Rappel debout du matin, muet", run: () => jumpTo(fromMin(plan.am.at), 3, () => { ensureHere(); day.standDone.am = false; dev.stand = null; }) },
+    { t: fromMin(plan.pm.at), label: "Rappel debout pendant un focus", run: () => jumpTo(fromMin(plan.pm.at), 3, () => {
+      ensureHere(); day.standDone.pm = false; dev.stand = null;
+      const p = presetById("pomodoro"); dev.timer = { preset: p, phases: p.phases.map(x => ({ ...x })), idx: 0, start: sim.now - 12 * MIN, pausedAt: null }; go("running");
+    }) },
+    { t: "–", label: "Fin d'un focus dans 5 secondes", run: () => {
+      ensureHere(); dev.stand = null;
+      const p = presetById("pomodoro"); dev.timer = { preset: p, phases: p.phases.map(x => ({ ...x })), idx: 0, start: sim.now - (p.phases[0].min * MIN - 5000), pausedAt: null };
+      go("running"); log("Pomodoro simulé, focus presque fini");
+    } },
+    { t: "–", label: "Fin de séquence dans 5 secondes", run: () => {
+      ensureHere(); dev.stand = null;
+      const p = presetById("focus25"); dev.timer = { preset: p, phases: p.phases.map(x => ({ ...x })), idx: 0, start: sim.now - (p.phases[0].min * MIN - 5000), pausedAt: null };
+      go("running");
+    } },
+  ];
+}
+
+/* ------------------------------------------------------------------ *
+ *  Panneau
+ * ------------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+function renderLog() {
+  $("log").innerHTML = day.log.slice(0, 80).map(l => `<li><time>${l.t}</time><span>${l.msg}</span></li>`).join("");
+}
+function renderScenarios() {
+  $("scenarios").innerHTML = "";
+  const key = s => /\d\d:\d\d/.test(s.t) ? toMin(s.t) : 9999;
+  scenarios().sort((x, y) => key(x) - key(y)).forEach(s => {
+    const b = document.createElement("button"); b.className = "btn";
+    b.innerHTML = `<span class="t">${s.t}</span><span>${s.label}</span>`; b.onclick = () => { audio(); s.run(); };
+    $("scenarios").appendChild(b);
+  });
+}
+function renderStandRule() {
+  const p = standPlan();
+  $("standRule").innerHTML = `Avec la journée actuelle :<dl>
+    <dt>${fromMin(p.am.at)}</dt><dd>matin, ${p.am.why}</dd>
+    <dt>${fromMin(p.pm.at)}</dt><dd>après-midi, ${p.pm.why}</dd></dl>`;
+}
+function refreshDerived() { renderScenarios(); renderStandRule(); }
+
+function bindField(id, key, num = false) {
+  const el = $(id); el.value = cfg[key];
+  el.addEventListener("change", () => { cfg[key] = num ? Number(el.value) : el.value; saveCfg(); });
+}
+function bindSeg(id, key, after) {
+  const box = $(id);
+  const sync = () => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === cfg[key])));
+  box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg[key] = b.dataset.v; sync(); saveCfg(); after && after(); });
+  sync();
+}
+function bindSwatches(id, list, key) {
+  const box = $(id); box.innerHTML = "";
+  list.forEach(c => {
+    const b = document.createElement("button"); b.style.background = c.hex; b.title = c.name; b.setAttribute("aria-label", c.name);
+    b.setAttribute("aria-pressed", String(cfg[key] === c.hex));
+    b.onclick = () => { cfg[key] = c.hex; saveCfg(); box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); };
+    box.appendChild(b);
+  });
+}
+function renderSounds() {
+  $("soundList").innerHTML = "";
+  Object.entries(SOUNDS).forEach(([id, s]) => {
+    const row = document.createElement("div"); row.className = "sound";
+    row.innerHTML = `<div><b>${s.name}</b><span>${s.desc}</span></div>`;
+    const play = document.createElement("button"); play.className = "btn"; play.textContent = "Écouter"; play.onclick = () => playSound(id);
+    const wav = document.createElement("button"); wav.className = "btn"; wav.textContent = "WAV"; wav.title = "Télécharger en WAV 22 kHz mono"; wav.onclick = () => exportWav(id);
+    row.append(play, wav); $("soundList").appendChild(row);
+  });
+  const events = [["start", "Lancement d'un minuteur"], ["focusEnd", "Fin d'un focus"], ["pauseEnd", "Fin d'une pause"], ["done", "Fin de la séquence"], ["meetingEnd", "Fin d'un rendez-vous"]];
+  $("soundMap").innerHTML = "";
+  events.forEach(([k, label]) => {
+    const f = document.createElement("div"); f.className = "field";
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", label);
+    sel.innerHTML = Object.entries(SOUNDS).map(([id, s]) => `<option value="${id}">${s.name}</option>`).join("");
+    sel.value = cfg.sounds[k];
+    sel.onchange = () => { cfg.sounds = { ...cfg.sounds, [k]: sel.value }; saveCfg(); playSound(sel.value); };
+    const l = document.createElement("span"); l.textContent = label;
+    f.append(l, sel); $("soundMap").appendChild(f);
+  });
+}
+function applyBoard() {
+  $("puck").classList.toggle("lcd", cfg.board === "lcd");
+  $("screen").setAttribute("aria-label", `Écran rond simulé, ${cfg.board === "lcd" ? "LCD 360 × 360" : "AMOLED 466 × 466"}. Cliquer pour toucher.`);
+}
+
+function initPanel() {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+    document.querySelectorAll(".tabpanel").forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  });
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => {
+    sim.speed = Number(b.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  });
+  bindField("setName", "name"); bindField("setCheckin", "checkin");
+  bindField("setAmFrom", "amFrom"); bindField("setAmTo", "amTo"); bindField("setPmFrom", "pmFrom"); bindField("setPmTo", "pmTo");
+  bindField("setLead", "lead", true); bindField("setStandGiveUp", "standGiveUp", true);
+  bindField("setPomoFocus", "pomoFocus", true); bindField("setPomoPause", "pomoPause", true);
+  bindField("setPomoCycles", "pomoCycles", true); bindField("setPomoLong", "pomoLong", true);
+  bindSeg("setStandStyle", "standStyle"); bindSeg("setHand", "hand"); bindSeg("setAutoFocus", "autoFocus"); bindSeg("setAutoMeeting", "autoMeeting"); bindSeg("setPrompt", "prompt"); bindSeg("setBoard", "board", applyBoard);
+  const ps = $("setPromptPreset");
+  ps.innerHTML = presets().filter(p => p.id !== "free").map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+  bindField("setPromptPreset", "promptPreset");
+  bindSwatches("swFocus", COLORS.focus, "focusColor"); bindSwatches("swPause", COLORS.pause, "pauseColor");
+  const vol = $("setVolume"); vol.value = cfg.volume; vol.oninput = () => { cfg.volume = Number(vol.value); saveCfg(); audio(); };
+  $("resetAll").onclick = () => { localStorage.removeItem(STORE); location.reload(); };
+  renderSounds(); applyBoard(); refreshDerived(); renderLog();
+}
+
+initPanel();
+log("Maquette démarrée, le bonjour arrive à " + cfg.checkin);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>

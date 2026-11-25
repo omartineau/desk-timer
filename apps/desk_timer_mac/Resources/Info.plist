@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>__BUNDLE_ID__</string>
+  <key>CFBundleName</key>
+  <string>Desk Timer</string>
+  <key>CFBundleDisplayName</key>
+  <string>Desk Timer</string>
+  <key>CFBundleExecutable</key>
+  <string>DeskTimer</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>__VERSION__</string>
+  <key>CFBundleVersion</key>
+  <string>__BUILD__</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>fr</string>
+    <string>es</string>
+    <string>pt</string>
+    <string>zh-Hans</string>
+    <string>ja</string>
+  </array>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>
+  <!-- App de barre des menus : pas d'icône dans le Dock. -->
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Desk Timer reads today's meetings to show them on your timer. Only busy half hours are sent.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Desk Timer looks for your timer on the local network to send it your meetings.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_desktimer._tcp</string>
+  </array>
+  <key>NSHumanReadableCopyright</key>
+  <string>Desk Timer</string>
+</dict>
+</plist>

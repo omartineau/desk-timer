@@ -1,0 +1,24 @@
+#pragma once
+#include <lvgl.h>
+
+namespace dt {
+
+enum class NetState : uint8_t { Portal, Connecting, WaitingTime, Ready };
+
+// Interface de l'écran : logique de la journée, minuteurs et dessin.
+// Les coordonnées tactiles sont exprimées dans le repère logique de la maquette (360 × 360).
+void uiBegin(lv_obj_t *screen);
+void uiUpdate();
+void uiTouch(bool down, float x, float y);
+void uiButton();
+void uiSetNet(NetState state, const char *portalName);
+void uiApplyAgenda(const char *slots, int events);
+// Indique s'il faut rafraîchir vite (animation en cours) : la boucle principale ralentit sinon.
+bool uiAnimating();
+// Écran d'appairage avec l'app Mac : le code à comparer, puis « Oui » ou « Non ».
+void uiShowPairing(uint32_t code, const char *macName);
+void uiHidePairing();
+// Décalage anti-marquage de l'AMOLED, actif par défaut ; le simulateur le coupe.
+void uiSetPixelShift(bool on);
+
+}  // namespace dt
