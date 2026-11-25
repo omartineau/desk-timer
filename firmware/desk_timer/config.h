@@ -46,9 +46,9 @@ struct Settings {
   Hand hand = Hand::Digital;
   char bridge[64] = "";     // inutilisé depuis l'app Mac ; gardé pour lire les réglages enregistrés
   char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
-  // Baisse de luminosité la nuit, légère par défaut : l'écran reste lisible.
-  uint8_t nightBrightness = 120;
-  uint16_t nightFrom = 22 * 60, nightTo = 7 * 60;
+  // Nuit : de la fin de la journée au matin, l'écran passe en veille et baisse sa luminosité.
+  uint8_t nightBrightness = 50;
+  uint16_t nightFrom = 20 * 60, nightTo = 7 * 60;
   // Les champs ajoutés se placent ici, à la fin : les réglages déjà enregistrés restent lisibles.
   Lang lang = Lang::Fr;
 };
@@ -56,6 +56,13 @@ struct Settings {
 extern Settings cfg;
 void loadSettings();
 void saveSettings();
+
+// La nuit va de nightFrom à nightTo (minutes depuis minuit) et peut passer minuit.
+inline bool isNight(int m) {
+  const int from = cfg.nightFrom, to = cfg.nightTo;
+  if (from == to) return false;
+  return from > to ? (m >= from || m < to) : (m >= from && m < to);
+}
 
 // Texte dans la langue choisie. Chaque libellé est écrit en français et en anglais là où il sert ;
 // l'espagnol, le portugais, le chinois et le japonais viennent de la table d'i18n.cpp, retrouvés

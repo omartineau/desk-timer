@@ -94,7 +94,7 @@ struct Preset {
   std::vector<Phase> phases;
 };
 
-enum class Screen : uint8_t { Idle, Checkin, Plan, Picker, Running, Prompt, Done, Away };
+enum class Screen : uint8_t { Idle, Checkin, Plan, Picker, Running, Prompt, Done, Away, Night };
 enum class Presence : uint8_t { Unknown, Here, Away };
 
 struct Day {
@@ -134,6 +134,7 @@ struct {
   NetState net = NetState::Connecting;
   String portal;
   int64_t lastMinute = -1;  // dernière minute traitée, en minutes depuis 1970
+  int64_t awakeUntil = 0;   // la nuit, un toucher garde le cadran allumé jusque-là
   bool dirty = true;
   bool pairing = false;  // écran d'appairage par-dessus tout le reste
   uint32_t pairCode = 0;
@@ -294,15 +295,37 @@ void onNewDay(int key) {
   logLine("Nouvelle journée");
 }
 
-// Évalué une fois par minute : bonjour, rappels, minuteurs automatiques, propositions.
+// Nuit : la journée finie, l'écran passe en veille et ferme ce qui restait ouvert (bonjour sans
+// réponse, « Ma journée », proposition). Un minuteur en cours va à son terme ; un toucher rallume
+// le cadran quelques minutes. Le matin, le cadran revient seul.
+constexpr int64_t kAwakeMs = 2 * kMin;
+void checkNight(int64_t t) {
+  if (!isNight(minuteOfDay(t))) {
+    if (dev.screen == Screen::Night) {
+      go(Screen::Idle);
+      logLine("Fin de la nuit");
+    }
+    return;
+  }
+  if (dev.screen == Screen::Night || timer.active || dev.pairing || dev.dragging || t < dev.awakeUntil) return;
+  stand.active = false;
+  dev.standOpen = false;
+  dev.promptActive = false;
+  go(Screen::Night);
+  logLine("Nuit");
+}
+
+// Évalué une fois par minute : nuit, bonjour, rappels, minuteurs automatiques, propositions.
 void onMinute(int64_t t) {
   const int key = dayKey(t);
   if (key != day.key) onNewDay(key);
   const int m = minuteOfDay(t);
+  checkNight(t);
 
   // Le bonjour vient à l'heure prévue, ou dès que possible après : carte allumée en cours de journée,
   // minuteur qui courait à l'heure prévue. Sans réponse, ni rappels debout ni points sur le cadran.
-  if (m >= cfg.checkin && hasSlot(m) && day.presence == Presence::Unknown && !day.checkinAsked && !timer.active) {
+  if (m >= cfg.checkin && hasSlot(m) && day.presence == Presence::Unknown && !day.checkinAsked && !timer.active &&
+      dev.screen != Screen::Night) {
     day.checkinAsked = true;
     go(Screen::Checkin);
     logLine("Bonjour affiché");
@@ -311,7 +334,7 @@ void onMinute(int64_t t) {
 
   for (int k = 0; k < 2; k++) {
     const StandSlot p = standPlan(k);
-    if (m == p.at && !day.standDone[k] && !stand.active) {
+    if (m == p.at && !day.standDone[k] && !stand.active && !isNight(m)) {
       stand = {true, (uint8_t)k, t, 0};
       dev.dirty = true;
       logLine("Rappel debout, " + p.why);
@@ -811,17 +834,18 @@ void drawIdle() {
 void drawCheckin(uint32_t t) {
   const float breathe = 0.5f + 0.5f * sinf(t / 900.0f);
   arc(0, TAU, 150, 2, cfg.focusColor, 0.25f + 0.2f * breathe);
-  txt(String(L("Bonjour ", "Morning, ")) + cfg.name, C, 108, &font_m30, color::kDim);
-  txt(L("Tu es là ?", "Are you in?"), C, 152, &font_sb50);
-  disc(C, 232, 46, cfg.focusColor);
-  txt(L("Oui", "Yes"), C, 233, &font_sb24, 0x141414);
-  onCircle(C, 232, 50, [] {
+  txt(String(L("Bonjour ", "Morning, ")) + cfg.name, C, 104, &font_m30, color::kDim);
+  txt(L("Tu es là ?", "Are you in?"), C, 148, &font_sb50);
+  disc(C, 224, 44, cfg.focusColor);
+  txt(L("Oui", "Yes"), C, 225, &font_sb24, 0x141414);
+  onCircle(C, 224, 48, [] {
     day.presence = Presence::Here;
     logLine("Présence confirmée");
     go(Screen::Plan);
   });
-  txt(L("Pas aujourd'hui", "Not today"), C, 305, &font_m18, color::kDim);
-  onRect(C, 305, 140, 28, [] {
+  // Loin du « Oui » : un toucher de travers couperait les rappels de la journée.
+  txt(L("Pas aujourd'hui", "Not today"), C, 318, &font_m18, color::kDim);
+  onRect(C, 318, 170, 40, [] {
     day.presence = Presence::Away;
     logLine("Absent aujourd'hui");
     go(Screen::Away);
@@ -913,26 +937,27 @@ void drawRunning() {
     });
     return;
   }
+  // Boutons espacés de 62 : chacun garde sa place, même quand « Phase suivante » manque.
   disc(C, C, R, 0x000000, 0.82f);
-  pill(C, 128, 150, 40, color::kText, timer.pausedAt ? L("Reprendre", "Resume") : L("Mettre en pause", "Pause"));
-  onRect(C, 128, 150, 40, [] {
+  pill(C, 114, 150, 44, color::kText, timer.pausedAt ? L("Reprendre", "Resume") : L("Mettre en pause", "Pause"));
+  onRect(C, 114, 150, 44, [] {
     if (timer.pausedAt) timer.start += nowMs() - timer.pausedAt, timer.pausedAt = 0;
     else timer.pausedAt = nowMs();
     dev.menuOpen = false;
     dev.dirty = true;
   });
   if (timer.idx + 1 < timer.preset.phases.size()) {
-    pill(C, 180, 150, 40, color::kText, L("Phase suivante", "Next phase"), &font_sb20, 0x111111, true);
-    onRect(C, 180, 150, 40, [] {
+    pill(C, 176, 150, 44, color::kText, L("Phase suivante", "Next phase"), &font_sb20, 0x111111, true);
+    onRect(C, 176, 150, 44, [] {
       timer.start = nowMs() - (int64_t)timer.preset.phases[timer.idx].min * kMin;
       timer.pausedAt = 0;
       dev.menuOpen = false;
     });
   }
-  pill(C, 232, 150, 40, color::kStand, L("Arrêter", "Stop"), &font_sb20, 0x111111, true);
-  onRect(C, 232, 150, 40, [] { stopTimer("Minuteur arrêté"); });
-  txt(L("Fermer", "Close"), C, 290, &font_m18, color::kDim);
-  onRect(C, 290, 100, 30, [] { dev.menuOpen = false; dev.dirty = true; });
+  pill(C, 238, 150, 44, color::kStand, L("Arrêter", "Stop"), &font_sb20, 0x111111, true);
+  onRect(C, 238, 150, 44, [] { stopTimer("Minuteur arrêté"); });
+  txt(L("Fermer", "Close"), C, 304, &font_m18, color::kDim);
+  onRect(C, 304, 130, 40, [] { dev.menuOpen = false; dev.dirty = true; });
 }
 
 void drawPrompt() {
@@ -940,21 +965,22 @@ void drawPrompt() {
   const Preset &p = list[min<int>(cfg.promptPreset, 3)];
   timerFace(p.phases[0].min, cfg.focusColor, 112, false, 0, 0.5f);
   disc(C, C, R, 0x000000, 0.6f);
-  txt(hhmm(minuteOfDay(dev.promptSince)), C, 96, &font_m24, color::kDim);
-  txt(L("On lance un", "Start a"), C, 134, &font_m30);
+  txt(hhmm(minuteOfDay(dev.promptSince)), C, 76, &font_m24, color::kDim);
+  txt(L("On lance un", "Start a"), C, 110, &font_m30);
   String n = p.name;
   n.toLowerCase();
-  txt(n + L(" ?", "?"), C, 164, &font_sb30);
-  txt(p.detail, C, 192, &font_m16, color::kDim);
-  pill(C, 238, 132, 42, cfg.focusColor, L("Lancer", "Start"), &font_sb20);
-  onRect(C, 238, 132, 42, [] {
+  txt(n + L(" ?", "?"), C, 140, &font_sb30);
+  txt(p.detail, C, 166, &font_m16, color::kDim);
+  // Trois choix espacés de 58 à 60 : assez pour viser du doigt sur un écran de 4,5 cm.
+  pill(C, 204, 140, 44, cfg.focusColor, L("Lancer", "Start"), &font_sb20);
+  onRect(C, 204, 140, 44, [] {
     auto l = presets();
     startTimer(l[min<int>(cfg.promptPreset, 3)]);
   });
-  txt(L("Choisir un autre", "Pick another"), C, 284, &font_m18);
-  onRect(C, 284, 150, 26, [] { dev.promptActive = false; go(Screen::Picker); });
-  txt(L("Plus tard", "Later"), C, 312, &font_m18, color::kDim);
-  onRect(C, 312, 120, 26, [] { dev.promptActive = false; go(Screen::Idle); });
+  txt(L("Choisir un autre", "Pick another"), C, 262, &font_m18);
+  onRect(C, 262, 190, 36, [] { dev.promptActive = false; go(Screen::Picker); });
+  txt(L("Plus tard", "Later"), C, 322, &font_m18, color::kDim);
+  onRect(C, 322, 150, 36, [] { dev.promptActive = false; go(Screen::Idle); });
   const float left = 1 - (nowMs() - dev.promptSince) / (3.0f * kMin);
   if (left > 0) arc(0, TAU * left, 172, 3, color::kFaint, 1, true);
 }
@@ -981,30 +1007,38 @@ void drawAway() {
   });
 }
 
+// Nuit : l'heure en gris sous un croissant, rien d'autre à l'écran. Toucher rallume le cadran.
+void drawNight() {
+  disc(C, 104, 15, color::kLegendFree);
+  disc(C + 7, 98, 13, 0x000000);
+  txt(clockText(minuteOfDay(nowMs())), C, 178, &font_l84, color::kLegendFree);
+  onCircle(C, C, 180, [] { go(Screen::Idle); });
+}
+
 void drawStand() {
   const StandSlot plan = standPlan(stand.slot);
-  const float x = C, y = 112;
+  const float x = C, y = 104;
   disc(x, y - 30, 9, color::kStand);
   line(x, y - 16, x, y + 18, 5, color::kStand);
   line(x, y - 8, x - 16, y + 6, 5, color::kStand);
   line(x, y - 8, x + 16, y + 6, 5, color::kStand);
   line(x, y + 18, x - 11, y + 42, 5, color::kStand);
   line(x, y + 18, x + 11, y + 42, 5, color::kStand);
-  txt(L("On passe debout ?", "Time to stand?"), C, 186, &font_sb30);
-  txt(L("Bureau monté avant ", "Desk up before ") + hhmm(plan.target), C, 213, &font_m18, color::kDim);
+  txt(L("On passe debout ?", "Time to stand?"), C, 176, &font_sb30);
+  txt(L("Bureau monté avant ", "Desk up before ") + hhmm(plan.target), C, 202, &font_m18, color::kDim);
   if (timer.active)
-    txt(String(phaseName(timer.preset.phases[timer.idx].kind)) + L(" en cours, encore ", " running, ") + fmtRemain(phaseRemaining()) + L("", " left"), C, 234,
+    txt(String(phaseName(timer.preset.phases[timer.idx].kind)) + L(" en cours, encore ", " running, ") + fmtRemain(phaseRemaining()) + L("", " left"), C, 223,
         &font_m14, color::kDim);
-  pill(C, 268, 136, 40, color::kStand, L("C'est fait", "Done"));
-  onRect(C, 268, 136, 40, [] {
+  pill(C, 258, 140, 44, color::kStand, L("C'est fait", "Done"));
+  onRect(C, 258, 140, 44, [] {
     day.standDone[stand.slot] = true;
     stand.active = false;
     dev.standOpen = false;
     logLine("Debout : c'est fait");
     dev.dirty = true;
   });
-  txt(L("Dans 5 min", "In 5 min"), C, 312, &font_m18, color::kDim);
-  onRect(C, 312, 110, 28, [] {
+  txt(L("Dans 5 min", "In 5 min"), C, 320, &font_m18, color::kDim);
+  onRect(C, 320, 140, 36, [] {
     stand.snoozeUntil = nowMs() + 5 * kMin;
     dev.standOpen = false;
     dev.dirty = true;
@@ -1032,10 +1066,10 @@ void drawPair() {
   snprintf(code, sizeof(code), "%03u %03u", (unsigned)(dev.pairCode / 1000), (unsigned)(dev.pairCode % 1000));
   txt(code, C, 176, &font_l84);
   txt(L("Même code sur le Mac ?", "Same code on the Mac?"), C, 226, &font_m16, color::kDim);
-  pill(C - 58, 276, 104, 40, cfg.focusColor, L("Appairer", "Pair"));
-  onRect(C - 58, 276, 104, 40, [] { pairingAnswer(true); });
-  pill(C + 58, 276, 104, 40, color::kText, L("Annuler", "Cancel"), &font_sb20, 0x111111, true);
-  onRect(C + 58, 276, 104, 40, [] { pairingAnswer(false); });
+  pill(C - 66, 280, 108, 44, cfg.focusColor, L("Appairer", "Pair"));
+  onRect(C - 66, 280, 108, 44, [] { pairingAnswer(true); });
+  pill(C + 66, 280, 108, 44, color::kText, L("Annuler", "Cancel"), &font_sb20, 0x111111, true);
+  onRect(C + 66, 280, 108, 44, [] { pairingAnswer(false); });
 }
 
 bool standCardVisible() {
@@ -1064,6 +1098,7 @@ void drawScreen(uint32_t t) {
       case Screen::Prompt: drawPrompt(); break;
       case Screen::Done: drawDone(); break;
       case Screen::Away: drawAway(); break;
+      case Screen::Night: drawNight(); break;
     }
   }
   standOverlay(t);
@@ -1187,6 +1222,7 @@ void uiUpdate() {
     // Premier passage après la mise à l'heure : la journée commence ici.
     day.key = dayKey(now);
     dev.lastMinute = minute;
+    checkNight(now);
   } else if (minute != dev.lastMinute) {
     dev.lastMinute = minute;
     onMinute(now);
@@ -1216,6 +1252,7 @@ void uiTouch(bool down, float x, float y) {
   static bool wasDown = false;
   static float lastX = 0, lastY = 0;
   if (dev.net != NetState::Ready) return;
+  if (down) dev.awakeUntil = nowMs() + kAwakeMs;
   if (down && !wasDown) {
     const float d = hypotf(x - C, y - C);
     // Glisser sur le cadran (rayon 108 et ses graduations) règle la durée ; la croix, au-dessus,
@@ -1243,6 +1280,7 @@ void uiTouch(bool down, float x, float y) {
 // Bouton Key1 : l'action évidente de l'écran affiché.
 void uiButton() {
   if (dev.net != NetState::Ready) return;
+  dev.awakeUntil = nowMs() + kAwakeMs;
   if (dev.pairing) {
     pairingAnswer(true);  // Key1 confirme l'appairage, comme « Oui »
     return;

@@ -278,7 +278,7 @@ int runVideo(const char *outDir) {
   travel("09:00:00", 0.4f);
   setCaption("09:00", "Good morning", "Every morning it asks if you're in.");
   hold(2.2f);
-  tap(180, 232);  // Yes
+  tap(180, 224);  // Yes
   hold(0.4f);
 
   setCaption("My day", "Plan the day in a few taps", "Tap a half hour to mark it as a meeting or a focus slot.");
@@ -316,7 +316,7 @@ int runVideo(const char *outDir) {
 
   setCaption("10:55", "Time to stand", "Just before a meeting, the edge pulses. Silent, at the corner of your eye.");
   hold(4.5f);
-  tap(180, 268);  // Done
+  tap(180, 258);  // Done
   hold(0.6f);
 
   travel("10:59:59", 1.6f);
@@ -339,7 +339,7 @@ int runVideo(const char *outDir) {
   travel("12:59:59", 2.0f);
   setCaption("13:00", "On the hour, a nudge", "It offers a pomodoro whenever nothing is running.");
   hold(3.2f);
-  tap(180, 312);  // Later
+  tap(180, 322);  // Later
 
   setCaption("ESP32-S3 AMOLED 1.75\"", "With or without a Mac", "English or French. Firmware, Mac app and docs included.");
   hold(4.5f);

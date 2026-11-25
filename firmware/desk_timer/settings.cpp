@@ -9,7 +9,7 @@ namespace dt {
 Settings cfg;
 
 namespace {
-constexpr uint32_t kVersion = 2;
+constexpr uint32_t kVersion = 3;
 Preferences prefs;
 }  // namespace
 
@@ -19,10 +19,16 @@ void loadSettings() {
   // Un bloc plus court vient d'une version qui n'avait pas encore les derniers champs : on lit
   // ce qu'il contient, les nouveaux champs gardent leur valeur par défaut.
   const size_t stored = prefs.getBytesLength("cfg");
-  if (version == kVersion && stored > 0 && stored <= sizeof(Settings)) {
+  if ((version == 2 || version == kVersion) && stored > 0 && stored <= sizeof(Settings)) {
     prefs.getBytes("cfg", &cfg, stored);
   }
   prefs.end();
+  // Version 2 : la nuit commençait à 22 h et la luminosité ne baissait que de moitié. Les anciennes
+  // valeurs par défaut prennent les nouvelles ; une valeur choisie à la main est gardée.
+  if (version == 2) {
+    if (cfg.nightFrom == 22 * 60) cfg.nightFrom = 20 * 60;
+    if (cfg.nightBrightness == 120) cfg.nightBrightness = 50;
+  }
 }
 
 void saveSettings() {

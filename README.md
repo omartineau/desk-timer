@@ -29,8 +29,10 @@ Le projet contient deux applications :
 | **Choisir un minuteur.** Les flèches changent de préréglage ; glisser autour du cadran règle n'importe quelle durée. | **À l'heure pile**, il propose un pomodoro si rien ne tourne. | **Terminé.** Un son doux, le message cinq secondes, puis le cadran. |
 
 Les sons sont doux et n'accompagnent que les minuteurs ; le rappel pour passer debout reste muet.
-La luminosité baisse un peu la nuit, et tout le dessin se décale de deux pixels toutes les cinq
-minutes pour ménager l'écran AMOLED.
+Le soir, la journée finie (20 h par défaut), l'écran passe en veille : l'heure en gris sous un
+croissant de lune, la luminosité baissée, et ce qui restait ouvert se referme. Un toucher rallume le
+cadran deux minutes ; le matin (7 h par défaut), il revient seul. Tout le dessin se décale de deux
+pixels toutes les cinq minutes pour ménager l'écran AMOLED.
 
 ## Avec ou sans le Mac
 
@@ -121,6 +123,7 @@ Le bouton **Key1** fait toujours l'action évidente de l'écran affiché :
 | Proposition de minuteur | la lance |
 | Rappel debout | le marque fait, même par-dessus un minuteur |
 | Appairage | confirme l'appairage |
+| Veille de nuit | rallume le cadran |
 
 Key2 n'est pas utilisé : il est relié à la gestion d'alimentation, et un appui long éteint la
 carte. Sur le cadran, le **lever de soleil** ouvre *Ma journée* et le **petit minuteur** ouvre le

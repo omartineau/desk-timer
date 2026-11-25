@@ -126,7 +126,8 @@ static void at(const char *hhmmss) {
   struct tm t;
   localtime_r(&now, &t);
   t.tm_hour = h, t.tm_min = m, t.tm_sec = s;
-  const int64_t target = (int64_t)mktime(&t) * 1000;
+  int64_t target = (int64_t)mktime(&t) * 1000;
+  if (target <= simEpochMs) target += 24 * 3600 * 1000LL;  // heure déjà passée : le lendemain
   printf("— %s\n", hhmmss);
   pump(target - simEpochMs);
 }
@@ -189,7 +190,7 @@ int main(int argc, char **argv) {
 
   at("09:00:05");
   snap("checkin");
-  tap(180, 232);  // Oui
+  tap(180, 224);  // Oui
   snap("day");
   tap(180, 240);  // C'est parti → pomodoro du créneau 9 h – 10 h
   snap("pomodoro_start");
@@ -197,7 +198,7 @@ int main(int argc, char **argv) {
   snap("pomodoro");
   tap(180, 180);
   snap("timer_menu");
-  tap(180, 290);  // Fermer
+  tap(180, 304);  // Fermer
 
   at("10:00:06");
   snap("done");
@@ -207,7 +208,7 @@ int main(int argc, char **argv) {
   at("10:55:01");
   pump(600);
   snap("stand");
-  tap(180, 268);  // C'est fait
+  tap(180, 258);  // C'est fait
 
   dt::uiApplyAgenda("......mm.........m......", 2);  // 11 h – 12 h et 16 h 30
   at("11:20:00");
@@ -224,21 +225,34 @@ int main(int argc, char **argv) {
 
   at("13:00:01");
   snap("prompt");
-  tap(180, 312);  // Plus tard
+  tap(180, 322);  // Plus tard
 
   at("15:55:01");
   pump(900);
   snap("stand_timer");
   tap(180, 180);  // le toucher ouvre la carte « debout »
   snap("stand_card");
-  tap(180, 268);  // C'est fait
+  tap(180, 258);  // C'est fait
   tap(180, 180);  // menu du minuteur
-  tap(180, 232);  // Arrêter
+  tap(180, 238);  // Arrêter
   at("16:10:00");
 
   dt::uiShowPairing(482913, "MacBook Pro");
   snap("pair");
   dt::uiHidePairing();
+
+  // Fin de journée : un écran resté ouvert laisse place à la nuit, qui s'efface seule le matin.
+  at("19:30:00");
+  tap(132, 248);  // icône du jour : « Ma journée » reste ouvert
+  snap("evening_plan");
+  at("20:00:30");
+  snap("night");
+  tap(180, 180);  // un toucher rallume le cadran
+  snap("night_awake");
+  at("20:04:30");
+  snap("night_again");
+  at("07:00:30");
+  snap("morning");
 
   for (int h = 0; h < 7; h++) {
     dt::cfg.hand = (dt::Hand)h;

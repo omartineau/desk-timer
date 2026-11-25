@@ -108,7 +108,7 @@ void pollButton() {
   wasDown = down;
 }
 
-// Luminosité de nuit entre les heures réglées (par défaut 22 h à 7 h), sinon celle de jour.
+// Luminosité de nuit entre les heures réglées (par défaut 20 h à 7 h), sinon celle de jour.
 void updateBrightness() {
   static uint32_t last = 0;
   static uint8_t current = 0;
@@ -118,9 +118,7 @@ void updateBrightness() {
   struct tm t;
   localtime_r(&now, &t);
   const int m = t.tm_hour * 60 + t.tm_min;
-  const uint16_t from = dt::cfg.nightFrom, to = dt::cfg.nightTo;
-  const bool inNight = from > to ? (m >= from || m < to) : (m >= from && m < to);
-  const bool night = now > 1700000000 && from != to && inNight;
+  const bool night = now > 1700000000 && dt::isNight(m);
   const uint8_t target = night ? dt::cfg.nightBrightness : dt::cfg.brightness;
   if (target != current) display->setBrightness(current = target);
 }
