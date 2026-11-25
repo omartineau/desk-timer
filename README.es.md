@@ -251,7 +251,6 @@ El botón **Key1** siempre hace la acción evidente de la pantalla actual:
 | Mi día | confirma el día |
 | Propuesta de temporizador | lo inicia |
 | Aviso para ponerte de pie | lo da por hecho, incluso sobre un temporizador |
-| Emparejamiento | confirma el emparejamiento |
 | Reposo nocturno | despierta la esfera |
 
 Key2 no se usa: está conectado a la gestión de energía, y una pulsación larga apaga la placa. En la

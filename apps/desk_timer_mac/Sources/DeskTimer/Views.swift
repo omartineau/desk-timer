@@ -46,6 +46,10 @@ struct SettingsView: View {
             Section(String(localized: "Timer")) {
                 if let paired = model.paired {
                     LabeledContent(String(localized: "Paired with")) { Text(paired.name) }
+                    // Le minuteur a oublié ce Mac : on peut l'appairer de nouveau sans l'oublier d'abord.
+                    if case .needsPairing = model.status, let device = model.pairedDevice {
+                        Button(String(localized: "Pair")) { model.pair(with: device) }
+                    }
                     Button(String(localized: "Forget this timer"), role: .destructive) { model.forget() }
                 }
                 let others = browser.devices.filter { $0.id != model.paired?.id }

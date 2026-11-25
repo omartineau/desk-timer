@@ -237,7 +237,6 @@ The **Key1** button always does the obvious action of the current screen:
 | My day | confirms the day |
 | Timer offer | starts it |
 | Stand-up reminder | marks it done, even over a timer |
-| Pairing | confirms pairing |
 | Night sleep | wakes the watch face |
 
 Key2 is not used: it is wired to power management, and a long press turns the board off. On the

@@ -44,7 +44,37 @@ String jsonString(const String &body, const char *key) {
   const int colon = body.indexOf(':', k);
   const int q1 = body.indexOf('"', colon + 1);
   const int q2 = body.indexOf('"', q1 + 1);
-  return (colon < 0 || q1 < 0 || q2 < 0) ? "" : body.substring(q1 + 1, q2);
+  if (colon < 0 || q1 < 0 || q2 < 0) return "";
+  // Les encodeurs JSON peuvent écrire « / » sous la forme « \/ » (celui d'Apple le fait) : on le
+  // ramène à « / », sans quoi une clé publique en base64 serait refusée.
+  String v = body.substring(q1 + 1, q2);
+  v.replace("\\/", "/");
+  return v;
+}
+
+// Texte inséré dans la page de réglages : échappé, pour qu'un prénom ou un nom de Mac ne puisse
+// pas y injecter de balises.
+String html(const String &s) {
+  String out;
+  out.reserve(s.length());
+  for (char c : s) {
+    switch (c) {
+      case '&': out += "&amp;"; break;
+      case '<': out += "&lt;"; break;
+      case '>': out += "&gt;"; break;
+      case '"': out += "&quot;"; break;
+      case '\'': out += "&#39;"; break;
+      default: out += c;
+    }
+  }
+  return out;
+}
+
+// Une page ouverte sur un autre site ne doit pas pouvoir modifier les réglages ni oublier le Mac
+// par un formulaire caché : le navigateur envoie alors l'en-tête Origin d'un autre hôte.
+bool sameOrigin() {
+  const String origin = server.header("Origin");
+  return origin.isEmpty() || origin == String("http://") + server.hostHeader();
 }
 
 bool decodeKey(const String &b64, uint8_t out[32]) {
@@ -113,6 +143,7 @@ void handleAgenda() {
 }
 
 void handleUnpair() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "Forbidden");
   unpair();
   MDNS.addServiceTxt("desktimer", "tcp", "paired", "0");
   server.sendHeader("Location", "/");
@@ -128,7 +159,16 @@ String hhmm(uint16_t m) {
 }
 uint16_t parseHhmm(const String &s, uint16_t fallback) {
   const int c = s.indexOf(':');
-  return c < 0 ? fallback : (uint16_t)(s.substring(0, c).toInt() * 60 + s.substring(c + 1).toInt());
+  if (c < 0) return fallback;
+  const long h = s.substring(0, c).toInt(), m = s.substring(c + 1).toInt();
+  return (h < 0 || h > 23 || m < 0 || m > 59) ? fallback : (uint16_t)(h * 60 + m);
+}
+// Couleur « #rrggbb » du formulaire ; toute autre forme garde la valeur actuelle.
+uint32_t parseColor(const String &s, uint32_t fallback) {
+  if (s.length() != 7 || s[0] != '#') return fallback;
+  char *end;
+  const uint32_t v = strtoul(s.c_str() + 1, &end, 16);
+  return *end ? fallback : v;
 }
 String colorHex(uint32_t c) {
   char b[8];
@@ -170,7 +210,7 @@ void handleRoot() {
                option(2, (int)cfg.lang, "Español") + option(3, (int)cfg.lang, "Português") +
                option(4, (int)cfg.lang, "中文") + option(5, (int)cfg.lang, "日本語") + "</select>");
   h += String("<h2>") + L("Le matin", "Morning") + "</h2>";
-  h += row(L("Prénom affiché", "Name shown"), input("name", cfg.name));
+  h += row(L("Prénom affiché", "Name shown"), input("name", html(cfg.name)));
   h += row(L("Heure du bonjour", "Morning check-in"), input("checkin", hhmm(cfg.checkin), "time"));
   h += String("<h2>") + L("Passer debout", "Standing up") + "</h2><p>" +
        L("Le rappel tombe quelques minutes avant une heure pile ou une demie, sans son.",
@@ -225,7 +265,7 @@ void handleRoot() {
   for (uint8_t i = 0; i < chimeCount(); i++) h += String(" <a href='/play?id=") + i + "'>" + chimeName(i) + "</a>";
   h += String("</p><h2>") + L("Agenda", "Calendar") + "</h2>";
   if (paired()) {
-    h += String("<p>") + L("Mac appairé : ", "Paired Mac: ") + "<b>" + pairedName() + "</b></p>" +
+    h += String("<p>") + L("Mac appairé : ", "Paired Mac: ") + "<b>" + html(pairedName()) + "</b></p>" +
          "<form method=post action=/unpair><button>" + L("Oublier ce Mac", "Forget this Mac") + "</button></form>";
   } else {
     h += String("<p>") +
@@ -242,6 +282,7 @@ void readNum(const char *name, T &field, int lo, int hi) {
 }
 
 void handleSave() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "Forbidden");
   if (server.hasArg("lang")) cfg.lang = (Lang)constrain(server.arg("lang").toInt(), 0, kLangCount - 1);
   if (server.hasArg("name")) strlcpy(cfg.name, server.arg("name").c_str(), sizeof(cfg.name));
   cfg.checkin = parseHhmm(server.arg("checkin"), cfg.checkin);
@@ -261,8 +302,8 @@ void handleSave() {
   readNum("pomoCycles", cfg.pomoCycles, 1, 8);
   readNum("pomoLong", cfg.pomoLong, 0, 30);
   if (server.hasArg("hand")) cfg.hand = (Hand)constrain(server.arg("hand").toInt(), 0, 6);
-  if (server.hasArg("focusColor")) cfg.focusColor = strtoul(server.arg("focusColor").c_str() + 1, nullptr, 16);
-  if (server.hasArg("pauseColor")) cfg.pauseColor = strtoul(server.arg("pauseColor").c_str() + 1, nullptr, 16);
+  cfg.focusColor = parseColor(server.arg("focusColor"), cfg.focusColor);
+  cfg.pauseColor = parseColor(server.arg("pauseColor"), cfg.pauseColor);
   readNum("brightness", cfg.brightness, 20, 255);
   readNum("nightBrightness", cfg.nightBrightness, 10, 255);
   cfg.nightFrom = parseHhmm(server.arg("nightFrom"), cfg.nightFrom);
@@ -293,6 +334,8 @@ void startServices() {
     MDNS.addServiceTxt("desktimer", "tcp", "id", deviceId().c_str());
     MDNS.addServiceTxt("desktimer", "tcp", "paired", paired() ? "1" : "0");
   }
+  static const char *kHeaders[] = {"Origin"};
+  server.collectHeaders(kHeaders, 1);
   server.on("/", HTTP_GET, handleRoot);
   server.on("/save", HTTP_POST, handleSave);
   server.on("/play", HTTP_GET, handlePlay);

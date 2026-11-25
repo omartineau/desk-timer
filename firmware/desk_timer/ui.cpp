@@ -122,6 +122,7 @@ struct Timer {
   uint8_t idx = 0;
   int64_t start = 0;
   int64_t pausedAt = 0;  // 0 : en marche
+  int meetingFrom = -1;  // minute de début du rendez-vous suivi par le minuteur jaune, sinon -1
 } timer;
 
 struct Stand {
@@ -285,6 +286,7 @@ void startTimer(const Preset &p, int64_t at) {
   timer.idx = 0;
   timer.start = at;
   timer.pausedAt = 0;
+  timer.meetingFrom = -1;
   dev.promptActive = false;
   go(Screen::Running);
   playChime(cfg.sndStart);
@@ -337,6 +339,7 @@ void startMeeting(int from, int64_t at) {
   if (timer.active) logLine("Minuteur remplacé par le rendez-vous");
   timer.active = false;
   startTimer({"meeting", L("Rendez-vous", "Meeting"), L("jusqu'à ", "until ") + hhmm(end), {{Kind::Meeting, (uint16_t)(end - from)}}}, at);
+  timer.meetingFrom = from;
 }
 
 void onNewDay(int key) {
@@ -346,6 +349,12 @@ void onNewDay(int key) {
   day.standDone[0] = day.standDone[1] = false;
   day.meetingCount = 0;
   defaultSlots();
+  // Un minuteur laissé en pause ne doit pas bloquer la nouvelle journée (bonjour, rappels, focus).
+  if (timer.active && timer.pausedAt) {
+    timer.active = false;
+    go(Screen::Idle);
+    logLine("Minuteur en pause arrêté");
+  }
   logLine("Nouvelle journée");
 }
 
@@ -361,7 +370,14 @@ void checkNight(int64_t t) {
     }
     return;
   }
-  if (dev.screen == Screen::Night || timer.active || dev.pairing || dev.dragging || t < dev.awakeUntil) return;
+  // Un minuteur qui tourne va à son terme ; un minuteur en pause n'empêche pas la nuit.
+  if (dev.screen == Screen::Night || (timer.active && !timer.pausedAt) || dev.pairing || dev.dragging ||
+      t < dev.awakeUntil)
+    return;
+  if (timer.active) {
+    timer.active = false;
+    logLine("Minuteur en pause arrêté pour la nuit");
+  }
   stand.active = false;
   dev.standOpen = false;
   dev.promptActive = false;
@@ -371,6 +387,7 @@ void checkNight(int64_t t) {
 
 // Évalué une fois par minute : nuit, bonjour, rappels, minuteurs automatiques, propositions.
 void onMinute(int64_t t) {
+  dev.dirty = true;  // l'heure affichée change à chaque minute, même avant le bonjour
   const int key = dayKey(t);
   if (key != day.key) onNewDay(key);
   const int m = minuteOfDay(t);
@@ -739,7 +756,8 @@ String fmtRemain(int64_t ms) {
 
 void standOverlay(uint32_t t) {
   if (!stand.active || stand.snoozeUntil) return;
-  const float ph = t / 1000.0f;
+  // Modulo 220 s, multiple des trois périodes : un float garde ainsi sa précision après des jours.
+  const float ph = (t % 220000) / 1000.0f;
   if (cfg.standStyle == StandStyle::Comet) {
     const float a = fmodf(ph * 0.55f, 1) * TAU;
     for (int i = 0; i < 24; i++) arc(a - (i + 1) * 0.045f, a - i * 0.045f, R - 7, 10, color::kStand, (1 - i / 24.0f) * 0.95f);
@@ -892,7 +910,7 @@ void drawIdle() {
 }
 
 void drawCheckin(uint32_t t) {
-  const float breathe = 0.5f + 0.5f * sinf(t / 900.0f);
+  const float breathe = 0.5f + 0.5f * sinf((t % 5655) / 5655.0f * TAU);  // période ≈ 5,65 s
   arc(0, TAU, 150, 2, cfg.focusColor, 0.25f + 0.2f * breathe);
   txt(cfg.name[0] ? String(L("Bonjour ", "Morning, ")) + cfg.name : String(L("Bonjour", "Good morning")), C, 104, &font_m30,
       color::kDim);
@@ -1113,7 +1131,7 @@ void drawNet() {
     txt(dev.portal, C, 195, &font_sb24, cfg.focusColor);
     txt(L("puis choisir le réseau du bureau", "then pick your office network"), C, 225, &font_m18, color::kDim);
   } else {
-    const float a = fmodf(millis() / 1000.0f, 1) * TAU;
+    const float a = (millis() % 1000) / 1000.0f * TAU;
     arc(a, a + 1.2f, 150, 3, cfg.focusColor, 1, true);
     txt(dev.net == NetState::Connecting ? L("Connexion au Wi-Fi", "Connecting to Wi-Fi") : L("Mise à l'heure", "Setting the time"), C, C, &font_m24, color::kDim);
   }
@@ -1283,6 +1301,20 @@ void uiApplyAgenda(const char *slots, int events, const char *meetings) {
   if (n != day.meetingCount || memcmp(list, day.meetings, n * sizeof(Meeting)) != 0) changed++;
   memcpy(day.meetings, list, n * sizeof(Meeting));
   day.meetingCount = n;
+  // Rendez-vous en cours déplacé, prolongé ou annulé : le minuteur jaune suit l'agenda.
+  if (timer.active && timer.meetingFrom >= 0) {
+    const int from = timer.meetingFrom;
+    if (!meetingStartsAt(from)) {
+      stopTimer("Rendez-vous en cours annulé dans l'agenda");
+    } else {
+      const int end = meetingEnd(from);
+      if (end > from && end - from != timer.preset.phases[0].min) {
+        timer.preset.phases[0].min = end - from;
+        timer.preset.detail = L("jusqu'à ", "until ") + hhmm(end);
+        logLine("Rendez-vous en cours : fin à " + hhmm(end));
+      }
+    }
+  }
   if (changed) {
     logLine(String("Agenda : ") + events + " rendez-vous, " + changed + " créneaux mis à jour");
     dev.dirty = true;
@@ -1361,10 +1393,9 @@ void uiTouch(bool down, float x, float y) {
 void uiButton() {
   if (dev.net != NetState::Ready) return;
   dev.awakeUntil = nowMs() + kAwakeMs;
-  if (dev.pairing) {
-    pairingAnswer(true);  // Key1 confirme l'appairage, comme « Oui »
-    return;
-  }
+  // Pendant l'appairage, Key1 ne fait rien : la demande peut venir de n'importe quelle machine du
+  // réseau, et seul un toucher sur « Appairer », après avoir comparé le code, doit l'accepter.
+  if (dev.pairing) return;
   if (standCardVisible() || (stand.active && !stand.snoozeUntil && timer.active)) {
     day.standDone[stand.slot] = true;
     stand.active = false;

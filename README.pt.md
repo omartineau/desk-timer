@@ -245,7 +245,6 @@ O botão **Key1** sempre faz a ação óbvia da tela atual:
 | Meu dia | confirma o dia |
 | Sugestão de temporizador | inicia o temporizador |
 | Lembrete para ficar em pé | marca como feito, mesmo sobre um temporizador |
-| Pareamento | confirma o pareamento |
 | Repouso noturno | reacende o mostrador |
 
 O Key2 não é usado: ele está ligado ao gerenciamento de energia, e um toque longo desliga a placa.

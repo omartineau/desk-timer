@@ -37,7 +37,9 @@ NVS.
 ## Settings
 
 Settings are stored in NVS as one versioned block. New fields are added at the end of `Settings`,
-so a block saved by an older firmware still loads and the new fields keep their defaults. The board
+so a block saved by an older firmware still loads and the new fields keep their defaults. A small
+field can land in the struct's trailing padding without changing its size: when adding one, bump
+`kVersion` in `settings.cpp` and handle the previous version in `loadSettings`. The board
 starts in English; a board whose saved block predates the language field stays in French, the
 language it had then. The time zone (`tz`) is not on the settings page yet: the value compiled into
 the firmware always wins, so editing `config.h` and flashing fixes an already configured board.

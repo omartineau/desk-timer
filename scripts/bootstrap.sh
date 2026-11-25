@@ -27,10 +27,11 @@ if [[ ! -f "$config_file" ]]; then
 fi
 
 arduino-cli core update-index --config-file "$config_file"
-if ! arduino-cli core list --config-file "$config_file" | grep -q '^esp32:esp32.*3\.3\.11'; then
+# Seule la colonne « Installed » compte : « Latest » peut afficher la même version sans qu'elle soit là.
+if [[ "$(arduino-cli core list --config-file "$config_file" | awk '$1 == "esp32:esp32" { print $2 }')" != "3.3.11" ]]; then
   arduino-cli core install --config-file "$config_file" esp32:esp32@3.3.11
 fi
-if ! arduino-cli lib list --config-file "$config_file" | grep -q '^WiFiManager[[:space:]].*2\.0\.17'; then
+if [[ "$(arduino-cli lib list --config-file "$config_file" | awk '$1 == "WiFiManager" { print $2 }')" != "2.0.17" ]]; then
   arduino-cli lib install --config-file "$config_file" WiFiManager@2.0.17
 fi
 

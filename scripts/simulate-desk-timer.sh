@@ -10,7 +10,8 @@ lvgl="$work_root/.context/vendor-waveshare/examples/arduino/libraries/lvgl"
 sketch="$work_root/firmware/desk_timer"
 sim="$work_root/tools/desk_timer_sim"
 build="$work_root/.context/desk_timer_sim"
-out="${1:-$build/images}"
+# En mode --video, le premier argument n'est pas un dossier d'images.
+if [[ "${1:-}" == "--video" ]]; then out="$build/images"; else out="${1:-$build/images}"; fi
 
 if [[ ! -d "$lvgl" ]]; then
   echo "LVGL missing. Run ./scripts/bootstrap.sh first." >&2

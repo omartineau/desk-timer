@@ -247,7 +247,6 @@ Le bouton **Key1** fait toujours l'action évidente de l'écran affiché :
 | Ma journée | valide la journée |
 | Proposition de minuteur | la lance |
 | Rappel debout | le marque fait, même par-dessus un minuteur |
-| Appairage | confirme l'appairage |
 | Veille de nuit | rallume le cadran |
 
 Key2 n'est pas utilisé : il est relié à la gestion d'alimentation, et un appui long éteint la
