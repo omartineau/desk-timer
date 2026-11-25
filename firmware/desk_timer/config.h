@@ -27,7 +27,7 @@ enum class Lang : uint8_t { Fr, En, Es, Pt, Zh, Ja };
 constexpr int kLangCount = 6;
 
 struct Settings {
-  char name[24] = "Olivier";
+  char name[24] = "";       // prénom du bonjour ; vide : « Bonjour » seul
   uint16_t checkin = 9 * 60;  // minutes depuis minuit
   uint16_t amFrom = 9 * 60 + 30, amTo = 11 * 60, pmFrom = 14 * 60 + 30, pmTo = 16 * 60;
   uint8_t lead = 5;

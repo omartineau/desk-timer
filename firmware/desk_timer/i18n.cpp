@@ -33,6 +33,7 @@ const Row kRows[] = {
     {"until ", "hasta las ", "até ", "至 ", "終了 "},
     {"Stand", "De pie", "Em pé", "站立", "立ち作業"},
     {"Morning, ", "Hola, ", "Olá, ", "早上好，", "おはよう、"},
+    {"Good morning", "Buenos días", "Bom dia", "早上好", "おはよう"},
     {"Are you in?", "¿Estás?", "Está aí?", "你在吗？", "いますか？"},
     {"Yes", "Sí", "Sim", "在", "はい"},
     {"Not today", "Hoy no", "Hoje não", "今天不在", "今日はお休み"},

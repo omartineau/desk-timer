@@ -159,6 +159,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < dt::kLangCount && argc > 2 && !video; i++)
     if (std::string(argv[2]) == kLangs[i]) dt::cfg.lang = (dt::Lang)i;
   if (!video) mkdir(outDir.c_str(), 0755);
+  strlcpy(dt::cfg.name, "Alex", sizeof(dt::cfg.name));  // prénom de démonstration du bonjour
   setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
   tzset();
 
