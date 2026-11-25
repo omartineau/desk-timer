@@ -24,13 +24,7 @@ Le projet contient deux applications :
 - **Desk Timer pour Mac**, une app de barre des menus qui lit le calendrier et l'envoie, chiffré,
   au minuteur.
 
-## À quoi sert l'app Mac
-
-Sans elle, il faut marquer chaque matin ses rendez-vous à la main sur le minuteur. Avec elle, il
-n'y a plus rien à saisir : l'app lit l'agenda du Mac et place automatiquement les rendez-vous du
-jour sur la couronne. Chaque rendez-vous lance alors son minuteur jaune à l'heure exacte, deux
-rendez-vous qui se suivent restent distincts, et le rappel pour passer debout se cale sur le vrai
-calendrier. L'app renvoie l'agenda dès qu'un rendez-vous est ajouté, déplacé ou annulé.
+Pour le monter chez soi : [installation pas à pas](#installation).
 
 ## Une journée avec le minuteur
 
@@ -49,73 +43,172 @@ croissant de lune, la luminosité baissée, et ce qui restait ouvert se referme.
 cadran deux minutes ; le matin (7 h par défaut), il revient seul. Tout le dessin se décale de deux
 pixels toutes les cinq minutes pour ménager l'écran AMOLED.
 
-## Avec ou sans le Mac
+## L'app Mac, facultative
+
+Sans elle, il faut marquer chaque matin ses rendez-vous à la main sur le minuteur. Avec elle, il
+n'y a plus rien à saisir : l'app lit l'agenda du Mac et place automatiquement les rendez-vous du
+jour sur la couronne. Chaque rendez-vous lance alors son minuteur jaune à l'heure exacte, deux
+rendez-vous qui se suivent restent distincts, et le rappel pour passer debout se cale sur le vrai
+calendrier. L'app renvoie l'agenda dès qu'un rendez-vous est ajouté, déplacé ou annulé.
 
 | | Sans l'app Mac | Avec l'app Mac |
 | --- | --- | --- |
 | Rendez-vous sur la couronne | marqués à la main chaque matin dans **Ma journée** | lus dans vos agendas, mis à jour à chaque changement |
-| Minuteur jaune et rappel debout avant un rendez-vous | oui, d'après les créneaux saisis | oui, d'après le vrai calendrier |
+| Minuteur jaune et rappel debout avant un rendez-vous | oui, d'après les créneaux saisis | oui, à l'heure exacte du calendrier |
 | Pomodoro, créneaux focus, bonjour du matin, sons | oui | oui |
 | Ce qu'il faut | le Wi-Fi, pour l'heure | le Wi-Fi, et un Mac sur le même réseau |
 
-La carte n'a pas d'horloge sur pile : elle a toujours besoin du Wi-Fi pour connaître l'heure. L'app
-Mac lit l'app Calendrier de macOS : tout agenda qui y est synchronisé compte, y compris plusieurs
-agendas Google.
+L'app lit l'app Calendrier de macOS : tout agenda qui y est synchronisé compte, y compris plusieurs
+agendas Google ou Exchange.
 
-## Matériel
+## Installation
 
-- **Waveshare ESP32-S3-Touch-AMOLED-1.75C** ([dépôt du fabricant](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C)) :
-  microcontrôleur ESP32-S3 double cœur avec Wi-Fi, écran AMOLED rond 466 × 466 tactile,
-  haut-parleur, 32 Mo de flash, 8 Mo de PSRAM. Se pose **prise USB en haut** : l'affichage est
-  tourné pour cela.
-- Un câble USB-C pour le flash, puis pour l'alimentation.
-- Pour compiler et flasher : un Mac avec [`arduino-cli`](https://arduino.github.io/arduino-cli/). Les scripts
-  n'ont pas été essayés sous Linux.
-- Pour l'app : un Mac sous macOS 14 ou plus récent, Apple Silicon ou Intel, avec Xcode ou les outils
-  en ligne de commande (`xcode-select --install`).
+Les étapes 1 à 5 suffisent pour un minuteur autonome ; l'étape 6 ajoute l'app Mac. La première
+fois, l'essentiel du temps passe à télécharger les outils de compilation.
 
-## Installer le minuteur
+### Ce qu'il faut
+
+| | |
+| --- | --- |
+| La carte | **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, vendue par Waveshare et ses revendeurs. Microcontrôleur ESP32-S3 avec Wi-Fi, écran AMOLED rond 466 × 466 tactile, haut-parleur, 32 Mo de flash, 8 Mo de PSRAM ([dépôt du fabricant](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C)). Bien prendre la version **1.75C**. |
+| Un câble USB-C | qui transporte les données, pas un câble de charge seule. Il sert au flash, puis à l'alimentation. |
+| Un chargeur USB | n'importe lequel, pour alimenter la carte sur le bureau. Un port du Mac convient aussi. |
+| Un Mac | macOS 14 ou plus récent, Apple Silicon ou Intel, pour compiler et flasher. Les scripts n'ont pas été essayés sous Linux. |
+| Un Wi-Fi 2,4 GHz | l'ESP32-S3 ne capte pas le 5 GHz. Les réseaux d'entreprise avec identifiant personnel (WPA2-Entreprise) ou page de connexion ne conviennent pas. |
+| De la place sur le disque | environ 8 Go pour les outils de compilation de l'ESP32, téléchargés une seule fois. |
+
+### 1. Préparer le Mac
+
+Installer les outils en ligne de commande d'Apple (Git, Python, Swift), puis
+[Homebrew](https://brew.sh) s'il n'y est pas déjà, et `arduino-cli` :
 
 ```sh
+xcode-select --install
 brew install arduino-cli
-./scripts/bootstrap.sh                                  # une fois : outils et bibliothèques épinglés
-./scripts/flash-desk-timer.sh /dev/cu.usbmodemXXXX      # compile et flashe
 ```
+
+Récupérer le code et préparer la compilation. `bootstrap.sh` télécharge le support ESP32
+d'Arduino, les bibliothèques de Waveshare et WiFiManager, à des versions fixées ; il ne touche à rien
+en dehors du dossier du projet.
+
+```sh
+git clone https://github.com/omartineau/desk-timer.git
+cd desk-timer
+./scripts/bootstrap.sh
+```
+
+### 2. Régler le fuseau horaire (hors de France)
+
+La carte est réglée sur l'heure de Paris, et ce réglage ne se change pas encore depuis sa page web.
+Ailleurs, modifier `tz` dans [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h)
+avant de flasher, au format POSIX. Pour corriger plus tard, modifier la même ligne et reflasher.
+
+| Lieu | Valeur de `tz` |
+| --- | --- |
+| Paris, Bruxelles, Genève (par défaut) | `CET-1CEST,M3.5.0,M10.5.0/3` |
+| Londres, Lisbonne | `GMT0BST,M3.5.0/1,M10.5.0` |
+| Montréal, New York | `EST5EDT,M3.2.0,M11.1.0` |
+| Los Angeles | `PST8PDT,M3.2.0,M11.1.0` |
+| Tokyo | `JST-9` |
+| Shanghai | `CST-8` |
+
+### 3. Flasher la carte
+
+Brancher la carte au Mac en USB-C, puis :
+
+```sh
+./scripts/flash-desk-timer.sh
+```
+
+Le script trouve la carte seul quand une seule est branchée ; sinon, lui donner le port, visible
+avec `ls /dev/cu.usbmodem*`. La première compilation prend quelques minutes. Le script se termine
+par « Minuteur flashé sur … » et la carte redémarre.
+
+### 4. Connecter la carte au Wi-Fi
 
 <img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Écran de configuration du Wi-Fi">
 
-Au premier démarrage, la carte ouvre un réseau Wi-Fi `Minuteur-XXXX`. Le rejoindre depuis le
-téléphone, puis choisir le réseau du bureau. La carte se met ensuite à l'heure seule.
+1. La carte affiche **Wi-Fi à configurer** et le nom d'un réseau, `Minuteur-XXXX`.
+2. Sur le téléphone, rejoindre ce réseau ; il n'a pas de mot de passe.
+3. La page de configuration s'ouvre seule (sinon, ouvrir `http://192.168.4.1` dans le
+   navigateur). Toucher **Configure WiFi**, choisir le réseau du bureau, saisir son mot de passe,
+   puis **Save**.
+4. La carte affiche **Connexion au Wi-Fi**, puis **Mise à l'heure**, puis le cadran.
 
-Les réglages se font sur une page web servie par la carte, **http://minuteur.local/** (ou son
-adresse IP) : langue, prénom, heure du bonjour, fenêtres du rappel debout, durées du pomodoro,
-couleurs, affichage de l'heure ou aiguille, luminosité, sons et volume. Six langues : français,
-anglais, espagnol, portugais, chinois et japonais. Le nom de la carte suit la langue choisie :
-`minuteur.local` en français, `temporizador.local` en espagnol et en portugais, `desktimer.local`
-sinon.
+La carte retient ce réseau. Si un jour il ne répond plus pendant 20 secondes au démarrage, elle
+rouvre d'elle-même le réseau `Minuteur-XXXX` pour en choisir un autre.
 
-Le fuseau horaire est celui de Paris et ne se règle pas encore depuis cette page. Ailleurs, changer
-la valeur `tz` de [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h) avant de compiler
-(format POSIX, par exemple `EST5EDT,M3.2.0,M11.1.0` pour New York).
+### 5. Poser et régler le minuteur
 
-## Installer l'app Mac
+La poser **prise USB en haut**, l'affichage est tourné pour cela, et la brancher sur un chargeur
+USB. Elle n'a pas d'horloge sur pile : à chaque démarrage, elle reprend l'heure par le Wi-Fi.
+
+Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://minuteur.local/**. Cette
+page règle la langue, le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
+pomodoro, les couleurs, l'heure en chiffres ou à aiguille, la luminosité de jour et de nuit, les
+sons et le volume. Six langues : français, anglais, espagnol, portugais, chinois et japonais.
+
+Le nom de la carte suit sa langue : `minuteur.local` en français, `temporizador.local` en espagnol
+et en portugais, `desktimer.local` dans les autres langues.
+
+Le lendemain matin, à 9 h, le minuteur demande si vous êtes là : c'est le début de sa journée.
+
+### 6. Installer l'app Mac (facultatif)
+
+Construire l'app sur le Mac qui a vos agendas :
 
 ```sh
 ./scripts/build-mac-app.sh          # build/desk_timer_mac/DeskTimer-1.0.dmg
 ```
 
-Ouvrir l'image disque, glisser **Desk Timer** dans Applications, l'ouvrir. macOS demande l'accès
-au calendrier, puis au réseau local. Une icône ronde apparaît dans la barre des menus ; l'app n'a
-pas d'icône dans le Dock.
+Sans certificat Apple Developer ID, l'app est signée pour ce Mac seulement, ce qui suffit pour son
+propre usage. Pour la donner à d'autres, voir
+[`apps/desk_timer_mac/README.md`](apps/desk_timer_mac/README.md).
 
-<img src="docs/desk_timer/fr/pair.png" width="200" align="right" alt="Écran d'appairage du minuteur">
+1. Ouvrir l'image disque, glisser **Desk Timer** dans Applications, l'ouvrir. Une icône ronde
+   apparaît dans la barre des menus ; l'app n'a pas d'icône dans le Dock.
+2. macOS demande l'accès au calendrier, puis au réseau local : accepter les deux.
+3. Dans le menu de l'icône, ouvrir **Réglages…**. Le minuteur y apparaît s'il est sur le même
+   Wi-Fi. Cliquer sur **Appairer** en face de lui.
 
-Pour l'appairer, ouvrir **Réglages…** dans son menu et cliquer sur **Appairer** en face du
-minuteur. Le Mac et la carte affichent chacun un code à 6 chiffres : s'ils sont identiques,
-toucher **Appairer** sur la carte. Dans les réglages, cocher les agendas qui comptent et
-**Ouvrir au démarrage**.
+   <img src="docs/desk_timer/fr/pair.png" width="200" align="right" alt="Écran d'appairage du minuteur">
 
-L'app suit la langue du Mac, parmi les six langues du minuteur.
+4. Le Mac et la carte affichent chacun un code à 6 chiffres. S'ils sont identiques, toucher
+   **Appairer** sur la carte. Le Mac confirme : « Vos rendez-vous s'affichent maintenant sur le
+   minuteur ».
+5. Toujours dans les réglages, cocher les agendas qui comptent (anniversaires et jours fériés sont
+   décochés d'office) et **Ouvrir au démarrage**.
+
+Le menu de l'icône indique ensuite « Synchronisé à … ». L'app suit la langue du Mac, parmi les six
+langues du minuteur.
+
+## Mettre à jour
+
+```sh
+git pull
+./scripts/bootstrap.sh               # ne réinstalle rien si les versions n'ont pas changé
+./scripts/flash-desk-timer.sh
+./scripts/build-mac-app.sh           # si l'app Mac est installée
+```
+
+Le flash ne réécrit que le programme : le Wi-Fi, les réglages et l'appairage restent sur la carte.
+Pour l'app, remplacer l'ancienne dans Applications par la nouvelle. Mettre à jour la carte et l'app
+ensemble : une app plus ancienne que la carte, ou l'inverse, fonctionne, mais fusionne les
+rendez-vous qui se suivent.
+
+## En cas de problème
+
+| Ce qu'on voit | Ce qu'il faut faire |
+| --- | --- |
+| Le flash répond « Port ambigu ou absent » | Essayer un autre câble : beaucoup ne font que charger. Avec plusieurs cartes branchées, donner le port : `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
+| Le réseau du bureau n'apparaît pas dans la liste | La carte ne voit que le 2,4 GHz. Sur une box qui mélange les deux bandes sous un même nom, le réseau apparaît quand même. |
+| La carte reste sur **Mise à l'heure** | Le réseau bloque l'heure par Internet (NTP). Essayer un autre réseau, par exemple le partage de connexion du téléphone. |
+| L'heure est décalée d'une ou plusieurs heures | Le fuseau horaire n'est pas le bon : voir l'étape 2, puis reflasher. |
+| `minuteur.local` ne s'ouvre pas | Vérifier la langue de la carte, le nom en dépend. Sinon, ouvrir l'adresse IP de la carte, visible dans la liste des appareils de la box. |
+| L'app indique « Aucun minuteur sur ce réseau » | Le Mac et la carte doivent être sur le même Wi-Fi ; les réseaux invités isolent souvent les appareils. Vérifier aussi que Desk Timer est autorisé dans Réglages Système → Confidentialité et sécurité → Réseau local. |
+| L'app demande « Appairez à nouveau le minuteur » | La carte a oublié ce Mac (bouton « Oublier ce Mac » de sa page web). Refaire l'appairage de l'étape 6. |
+| L'app indique « L'heure du minuteur et celle du Mac ne concordent pas » | Le fuseau de la carte n'est pas celui du Mac : voir l'étape 2. |
+| Un rendez-vous n'apparaît pas | Vérifier que son agenda est coché dans l'app. Ne comptent pas les journées entières, les rendez-vous marqués *disponible*, les invitations refusées, ni ce qui sort de 8 h à 20 h. |
 
 ## Sécurité
 
@@ -132,9 +225,7 @@ Seuls comptent les rendez-vous qui occupent l'agenda : pas les journées entièr
 *disponible*, ni les invitations refusées.
 
 Limites connues : la page de réglages de la carte reste ouverte à qui est sur le même Wi-Fi, y
-compris le bouton « Oublier ce Mac », et elle circule en clair. Pour diffuser l'app à d'autres
-personnes, il faut la faire notariser par Apple ; la marche à suivre est dans
-[`apps/desk_timer_mac/README.md`](apps/desk_timer_mac/README.md).
+compris le bouton « Oublier ce Mac », et elle circule en clair.
 
 ## Boutons
 
@@ -156,7 +247,9 @@ Key2 n'est pas utilisé : il est relié à la gestion d'alimentation, et un appu
 carte. Sur le cadran, le **lever de soleil** ouvre *Ma journée* et le **petit minuteur** ouvre le
 choix du minuteur.
 
-## Organisation du dépôt
+## Pour les développeurs
+
+### Organisation du dépôt
 
 | Dossier | Contenu |
 | --- | --- |

@@ -23,6 +23,9 @@ void loadSettings() {
     prefs.getBytes("cfg", &cfg, stored);
   }
   prefs.end();
+  // Le fuseau ne se règle pas depuis la page web : celui du firmware fait foi, pour qu'un
+  // changement dans config.h suivi d'un flash s'applique aussi à une carte déjà réglée.
+  strlcpy(cfg.tz, Settings().tz, sizeof(cfg.tz));
   // Version 2 : la nuit commençait à 22 h et la luminosité ne baissait que de moitié. Les anciennes
   // valeurs par défaut prennent les nouvelles ; une valeur choisie à la main est gardée.
   if (version == 2) {
