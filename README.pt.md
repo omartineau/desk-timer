@@ -65,7 +65,7 @@ Google ou do Exchange.
 
 ## Instalação
 
-As etapas 1 a 5 bastam para um temporizador independente; a etapa 6 acrescenta o app para Mac. Na
+As etapas 1 a 4 bastam para um temporizador independente; a etapa 5 acrescenta o app para Mac. Na
 primeira vez, a maior parte da espera é o download das ferramentas de compilação.
 
 ### Do que você precisa
@@ -99,23 +99,7 @@ cd desk-timer
 ./scripts/bootstrap.sh
 ```
 
-### 2. Ajuste o fuso horário
-
-A placa vem com o horário de Paris, e isso ainda não pode ser alterado pela página web dela. Em
-qualquer outro lugar, edite `tz` em [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h)
-antes de gravar, no formato POSIX. Para corrigir depois, edite a mesma linha e grave de novo.
-
-| Local | Valor de `tz` |
-| --- | --- |
-| Paris, Bruxelas, Genebra (padrão) | `CET-1CEST,M3.5.0,M10.5.0/3` |
-| Londres, Lisboa | `GMT0BST,M3.5.0/1,M10.5.0` |
-| Montreal, Nova York | `EST5EDT,M3.2.0,M11.1.0` |
-| Los Angeles | `PST8PDT,M3.2.0,M11.1.0` |
-| São Paulo | `<-03>3` |
-| Tóquio | `JST-9` |
-| Xangai | `CST-8` |
-
-### 3. Grave a placa
+### 2. Grave a placa
 
 Conecte a placa ao Mac com o cabo USB-C e depois rode:
 
@@ -127,11 +111,11 @@ O script encontra a placa sozinho quando só uma está conectada; caso contrári
 listada por `ls /dev/cu.usbmodem*`. A primeira compilação leva alguns minutos. O script termina com
 “Timer flashed on …” (“temporizador gravado em …”) e a placa reinicia.
 
-### 4. Conecte a placa ao Wi-Fi
+### 3. Conecte a placa ao Wi-Fi
 
 <img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Tela de configuração do Wi-Fi, em inglês na primeira inicialização">
 
-Na primeira inicialização, a placa fala inglês; você vai mudar para português na etapa 5.
+Na primeira inicialização, a placa fala inglês; você vai mudar para português na etapa 4.
 
 1. A placa mostra **Set up Wi-Fi** (“configure o Wi-Fi”) e o nome de uma rede, `DeskTimer-XXXX`.
 2. No celular, conecte-se a essa rede; ela não tem senha.
@@ -143,17 +127,18 @@ Na primeira inicialização, a placa fala inglês; você vai mudar para portugu�
 A placa memoriza essa rede. Se um dia ela não responder em 20 segundos na inicialização, a placa
 abre de novo a rede `DeskTimer-XXXX` para você escolher outra.
 
-### 5. Posicione e configure o temporizador
+### 4. Posicione e configure o temporizador
 
 Coloque-o em pé **com a porta USB para cima**, já que a imagem é girada para essa posição, e ligue-o
 num carregador USB. Ele não tem relógio com bateria: a cada inicialização, busca a hora de novo
 pelo Wi-Fi.
 
-Num computador ou celular conectado ao mesmo Wi-Fi, abra **http://desktimer.local/**. A primeira
-opção dessa página é o idioma: escolha **Português** e salve. A página também define o nome exibido
-no bom-dia e o horário dele, as janelas do lembrete para ficar em pé, as durações do pomodoro, as
-cores, a hora em números ou com ponteiro, o brilho de dia e de noite, os sons e o volume. São seis
-idiomas: inglês, francês, espanhol, português, chinês e japonês.
+Num computador ou celular conectado ao mesmo Wi-Fi, abra **http://desktimer.local/**. No alto da
+página, escolha o idioma (**Português**) e o **Fuso horário**, Paris por padrão: se o navegador
+estiver em outro fuso, a página o sugere e **Usar este fuso horário** o seleciona. Depois, **Salvar**.
+A página também define o nome exibido no bom-dia e o horário dele, as janelas do lembrete para ficar
+em pé, as durações do pomodoro, as cores, a hora em números ou com ponteiro, o brilho de dia e de
+noite, os sons e o volume. São seis idiomas: inglês, francês, espanhol, português, chinês e japonês.
 
 O nome da placa na rede acompanha o idioma: `desktimer.local` em inglês, chinês e japonês,
 `minuteur.local` em francês e `temporizador.local` em espanhol e português. Depois de mudar para
@@ -161,7 +146,7 @@ português, a página fica em **http://temporizador.local/**.
 
 Na manhã seguinte, às 9h, o temporizador pergunta se você está aí: é assim que o dia dele começa.
 
-### 6. Instale o app para Mac (opcional)
+### 5. Instale o app para Mac (opcional)
 
 Compile o app no Mac que tem as suas agendas:
 
@@ -208,11 +193,11 @@ que a placa, ou o contrário, ainda funciona, mas junta as reuniões seguidas nu
 | A gravação diz “No board found, or several” (nenhuma porta ou várias) | Tente outro cabo: muitos só carregam. Com várias placas conectadas, informe a porta: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | A sua rede não aparece na lista | A placa só enxerga 2,4 GHz. Num roteador que usa o mesmo nome nas duas bandas, a rede aparece mesmo assim. |
 | A placa fica parada em **Setting the time** / **Acertando a hora** | A rede bloqueia a hora pela internet (NTP). Tente outra rede, por exemplo o hotspot do celular. |
-| A hora está adiantada ou atrasada uma ou mais horas | O fuso horário está errado: veja a etapa 2 e grave de novo. |
+| A hora está adiantada ou atrasada uma ou mais horas | O fuso horário está errado: escolha o seu na página de ajustes (etapa 4). |
 | `temporizador.local` não abre | Confira o idioma da placa, porque o nome depende dele. Senão, abra o endereço IP da placa, que aparece na lista de dispositivos do roteador. |
 | O app diz “Nenhum temporizador nesta rede” | O Mac e a placa precisam estar no mesmo Wi-Fi; redes de convidados costumam isolar os dispositivos. Verifique também se o Desk Timer está autorizado em Ajustes do Sistema → Privacidade e Segurança → Rede Local. |
-| O app pede “Pareie o temporizador de novo” | A placa esqueceu este Mac (botão **Esquecer este Mac** na página web dela). Pareie de novo como na etapa 6. |
-| O app diz “O relógio do temporizador e o deste Mac não coincidem.” | O fuso horário da placa não é o mesmo do Mac: veja a etapa 2. |
+| O app pede “Pareie o temporizador de novo” | A placa esqueceu este Mac (botão **Esquecer este Mac** na página web dela). Pareie de novo como na etapa 5. |
+| O app diz “O relógio do temporizador e o deste Mac não coincidem.” | O fuso horário da placa não é o mesmo do Mac: escolha o mesmo na página de ajustes (etapa 4). |
 | Uma reunião não aparece | Verifique se a agenda dela está marcada no app. Eventos de dia inteiro, eventos marcados como *disponível*, convites recusados e tudo o que fica fora das 8h às 20h não contam. |
 
 ## Segurança

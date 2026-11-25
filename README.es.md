@@ -67,7 +67,7 @@ varios calendarios de Google o Exchange.
 
 ## Instalación
 
-Los pasos 1 a 5 bastan para un temporizador autónomo; el paso 6 añade la app para Mac. La primera
+Los pasos 1 a 4 bastan para un temporizador autónomo; el paso 5 añade la app para Mac. La primera
 vez, casi toda la espera se va en descargar las herramientas de compilación.
 
 ### Qué necesitas
@@ -101,25 +101,7 @@ cd desk-timer
 ./scripts/bootstrap.sh
 ```
 
-### 2. Configurar la zona horaria
-
-La placa viene con la hora de París, y por ahora no se puede cambiar desde su página web. Si estás en
-otro lugar, edita `tz` en [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h) antes de
-programarla, en formato POSIX. Para corregirla más adelante, edita la misma línea y vuelve a
-programar la placa.
-
-| Lugar | Valor de `tz` |
-| --- | --- |
-| París, Madrid, Bruselas, Ginebra (por defecto) | `CET-1CEST,M3.5.0,M10.5.0/3` |
-| Londres, Lisboa | `GMT0BST,M3.5.0/1,M10.5.0` |
-| Montreal, Nueva York | `EST5EDT,M3.2.0,M11.1.0` |
-| Los Ángeles | `PST8PDT,M3.2.0,M11.1.0` |
-| Ciudad de México | `CST6` |
-| Buenos Aires | `<-03>3` |
-| Tokio | `JST-9` |
-| Shanghái | `CST-8` |
-
-### 3. Programar la placa
+### 2. Programar la placa
 
 Conecta la placa al Mac con el cable USB-C y luego:
 
@@ -131,11 +113,11 @@ El script encuentra la placa por sí solo cuando solo hay una conectada; si no, 
 que aparece con `ls /dev/cu.usbmodem*`. La primera compilación tarda unos minutos. El script termina
 con “Timer flashed on …” (“temporizador programado en …”) y la placa se reinicia.
 
-### 4. Conectar la placa al Wi-Fi
+### 3. Conectar la placa al Wi-Fi
 
 <img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Pantalla de configuración del Wi-Fi, en inglés en el primer arranque">
 
-En el primer arranque, la placa está en inglés; la pasarás a español en el paso 5.
+En el primer arranque, la placa está en inglés; la pasarás a español en el paso 4.
 
 1. La placa muestra **Set up Wi-Fi** (“configurar el Wi-Fi”) y un nombre de red,
    `DeskTimer-XXXX`.
@@ -148,15 +130,16 @@ En el primer arranque, la placa está en inglés; la pasarás a español en el p
 La placa recuerda esta red. Si algún día no responde en 20 segundos al arrancar, la placa vuelve a
 abrir la red `DeskTimer-XXXX` para que elijas otra.
 
-### 5. Colocar y configurar el temporizador
+### 4. Colocar y configurar el temporizador
 
 Colócalo **con el puerto USB hacia arriba**, ya que la pantalla está girada para esa posición, y
 conéctalo a un cargador USB. No tiene reloj con batería: en cada arranque vuelve a obtener la hora
 por Wi-Fi.
 
-Desde un ordenador o un móvil conectado al mismo Wi-Fi, abre **http://desktimer.local/**. El primer
-ajuste de esa página es el idioma: elige **Español** y guarda. Esta página también permite ajustar el
-nombre del saludo de la mañana y su hora, las franjas del aviso para ponerte de pie, la duración de
+Desde un ordenador o un móvil conectado al mismo Wi-Fi, abre **http://desktimer.local/**. Arriba
+de la página, elige el idioma (**Español**) y la **Zona horaria**, París por defecto: si tu navegador
+está en otra zona, la página te la propone y **Usar esta zona horaria** la selecciona. Luego,
+**Guardar**. Esta página también permite ajustar el nombre del saludo de la mañana y su hora, las franjas del aviso para ponerte de pie, la duración de
 los pomodoros, los colores, la hora en cifras o con aguja, el brillo de día y de noche, los sonidos y
 el volumen. Seis idiomas: inglés, francés, español, portugués, chino y japonés.
 
@@ -166,7 +149,7 @@ página está en **http://temporizador.local/**.
 
 A la mañana siguiente, a las 9:00, el temporizador te pregunta si estás: así empieza su día.
 
-### 6. Instalar la app para Mac (opcional)
+### 5. Instalar la app para Mac (opcional)
 
 Compila la app en el Mac que tiene tus calendarios:
 
@@ -214,11 +197,11 @@ las reuniones seguidas.
 | Al programar aparece “No board found, or several” (ningún puerto o varios) | Prueba con otro cable: muchos solo cargan. Con varias placas conectadas, indica el puerto: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Tu red no aparece en la lista | La placa solo ve el 2,4 GHz. En un router que usa el mismo nombre para las dos bandas, la red aparece igualmente. |
 | La placa se queda en **Setting the time** / **Ajustando la hora** | La red bloquea la hora por internet (NTP). Prueba con otra red, por ejemplo el punto de acceso de tu móvil. |
-| La hora está desfasada una o varias horas | La zona horaria es incorrecta: consulta el paso 2 y vuelve a programar la placa. |
+| La hora está desfasada una o varias horas | La zona horaria es incorrecta: elige la tuya en la página de ajustes (paso 4). |
 | `temporizador.local` no se abre | Comprueba el idioma de la placa, ya que el nombre depende de él. Si no, abre la dirección IP de la placa, que aparece entre los dispositivos de tu router. |
 | La app dice “No hay ningún temporizador en esta red” | El Mac y la placa deben estar en el mismo Wi-Fi; las redes de invitados suelen aislar los dispositivos. Comprueba también que Desk Timer tenga permiso en Ajustes del Sistema → Privacidad y seguridad → Red local. |
-| La app te pide “Vuelve a emparejar el temporizador” | La placa ha olvidado este Mac (botón **Olvidar este Mac** en su página web). Vuelve a emparejarlos como en el paso 6. |
-| La app dice “La hora del temporizador y la de este Mac no coinciden.” | La zona horaria de la placa no es la del Mac: consulta el paso 2. |
+| La app te pide “Vuelve a emparejar el temporizador” | La placa ha olvidado este Mac (botón **Olvidar este Mac** en su página web). Vuelve a emparejarlos como en el paso 5. |
+| La app dice “La hora del temporizador y la de este Mac no coinciden.” | La zona horaria de la placa no es la del Mac: elige la misma en la página de ajustes (paso 4). |
 | Una reunión no aparece | Comprueba que su calendario esté marcado en la app. No cuentan los eventos de todo el día, los marcados como *libre*, las invitaciones rechazadas ni nada fuera de la franja de 8:00 a 20:00. |
 
 ## Seguridad

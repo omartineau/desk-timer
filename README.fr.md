@@ -65,7 +65,7 @@ agendas Google ou Exchange.
 
 ## Installation
 
-Les étapes 1 à 5 suffisent pour un minuteur autonome ; l'étape 6 ajoute l'app Mac. La première
+Les étapes 1 à 4 suffisent pour un minuteur autonome ; l'étape 5 ajoute l'app Mac. La première
 fois, l'essentiel du temps passe à télécharger les outils de compilation.
 
 ### Ce qu'il faut
@@ -99,22 +99,7 @@ cd desk-timer
 ./scripts/bootstrap.sh
 ```
 
-### 2. Régler le fuseau horaire (hors de France)
-
-La carte est réglée sur l'heure de Paris, et ce réglage ne se change pas encore depuis sa page web.
-Ailleurs, modifier `tz` dans [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h)
-avant de flasher, au format POSIX. Pour corriger plus tard, modifier la même ligne et reflasher.
-
-| Lieu | Valeur de `tz` |
-| --- | --- |
-| Paris, Bruxelles, Genève (par défaut) | `CET-1CEST,M3.5.0,M10.5.0/3` |
-| Londres, Lisbonne | `GMT0BST,M3.5.0/1,M10.5.0` |
-| Montréal, New York | `EST5EDT,M3.2.0,M11.1.0` |
-| Los Angeles | `PST8PDT,M3.2.0,M11.1.0` |
-| Tokyo | `JST-9` |
-| Shanghai | `CST-8` |
-
-### 3. Flasher la carte
+### 2. Flasher la carte
 
 Brancher la carte au Mac en USB-C, puis :
 
@@ -126,11 +111,11 @@ Le script trouve la carte seul quand une seule est branchée ; sinon, lui donner
 avec `ls /dev/cu.usbmodem*`. La première compilation prend quelques minutes. Le script se termine
 par « Timer flashed on … » et la carte redémarre.
 
-### 4. Connecter la carte au Wi-Fi
+### 3. Connecter la carte au Wi-Fi
 
 <img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Écran de configuration du Wi-Fi">
 
-Au premier démarrage, la carte est en anglais ; elle passera en français à l'étape 5.
+Au premier démarrage, la carte est en anglais ; elle passera en français à l'étape 4.
 
 1. La carte affiche **Set up Wi-Fi** (« configurer le Wi-Fi ») et le nom d'un réseau,
    `DeskTimer-XXXX`.
@@ -143,14 +128,15 @@ Au premier démarrage, la carte est en anglais ; elle passera en français à l'
 La carte retient ce réseau. Si un jour il ne répond plus pendant 20 secondes au démarrage, elle
 rouvre d'elle-même le réseau `DeskTimer-XXXX` pour en choisir un autre.
 
-### 5. Poser et régler le minuteur
+### 4. Poser et régler le minuteur
 
 La poser **prise USB en haut**, l'affichage est tourné pour cela, et la brancher sur un chargeur
 USB. Elle n'a pas d'horloge sur pile : à chaque démarrage, elle reprend l'heure par le Wi-Fi.
 
-Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://desktimer.local/**. Le
-premier réglage de la page est la langue : choisir **Français** et enregistrer. Cette page règle
-aussi le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
+Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://desktimer.local/**. En
+haut de la page, choisir la langue (**Français**) et le **fuseau horaire**, Paris par défaut : si le
+navigateur est dans un autre fuseau, la page le propose et **Choisir ce fuseau** le sélectionne.
+Puis **Enregistrer**. Cette page règle aussi le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
 pomodoro, les couleurs, l'heure en chiffres ou à aiguille, la luminosité de jour et de nuit, les
 sons et le volume. Six langues : français, anglais, espagnol, portugais, chinois et japonais.
 
@@ -160,7 +146,7 @@ est à **http://minuteur.local/**.
 
 Le lendemain matin, à 9 h, le minuteur demande si vous êtes là : c'est le début de sa journée.
 
-### 6. Installer l'app Mac (facultatif)
+### 5. Installer l'app Mac (facultatif)
 
 Construire l'app sur le Mac qui a vos agendas :
 
@@ -210,11 +196,11 @@ rendez-vous qui se suivent.
 | Le flash répond « No board found, or several » | Essayer un autre câble : beaucoup ne font que charger. Avec plusieurs cartes branchées, donner le port : `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Le réseau du bureau n'apparaît pas dans la liste | La carte ne voit que le 2,4 GHz. Sur une box qui mélange les deux bandes sous un même nom, le réseau apparaît quand même. |
 | La carte reste sur **Setting the time** (**Mise à l'heure** en français) | Le réseau bloque l'heure par Internet (NTP). Essayer un autre réseau, par exemple le partage de connexion du téléphone. |
-| L'heure est décalée d'une ou plusieurs heures | Le fuseau horaire n'est pas le bon : voir l'étape 2, puis reflasher. |
+| L'heure est décalée d'une ou plusieurs heures | Le fuseau horaire n'est pas le bon : choisir le sien sur la page de réglages (étape 4). |
 | `minuteur.local` ne s'ouvre pas | Vérifier la langue de la carte, le nom en dépend. Sinon, ouvrir l'adresse IP de la carte, visible dans la liste des appareils de la box. |
 | L'app indique « Aucun minuteur sur ce réseau » | Le Mac et la carte doivent être sur le même Wi-Fi ; les réseaux invités isolent souvent les appareils. Vérifier aussi que Desk Timer est autorisé dans Réglages Système → Confidentialité et sécurité → Réseau local. |
-| L'app demande « Appairez à nouveau le minuteur » | La carte a oublié ce Mac (bouton « Oublier ce Mac » de sa page web). Refaire l'appairage de l'étape 6. |
-| L'app indique « L'heure du minuteur et celle du Mac ne concordent pas » | Le fuseau de la carte n'est pas celui du Mac : voir l'étape 2. |
+| L'app demande « Appairez à nouveau le minuteur » | La carte a oublié ce Mac (bouton « Oublier ce Mac » de sa page web). Refaire l'appairage de l'étape 5. |
+| L'app indique « L'heure du minuteur et celle du Mac ne concordent pas » | Le fuseau de la carte n'est pas celui du Mac : choisir le même sur la page de réglages (étape 4). |
 | Un rendez-vous n'apparaît pas | Vérifier que son agenda est coché dans l'app. Ne comptent pas les journées entières, les rendez-vous marqués *disponible*, les invitations refusées, ni ce qui sort de 8 h à 20 h. |
 
 ## Sécurité

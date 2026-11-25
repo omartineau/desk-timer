@@ -41,8 +41,12 @@ so a block saved by an older firmware still loads and the new fields keep their 
 field can land in the struct's trailing padding without changing its size: when adding one, bump
 `kVersion` in `settings.cpp` and handle the previous version in `loadSettings`. The board
 starts in English; a board whose saved block predates the language field stays in French, the
-language it had then. The time zone (`tz`) is not on the settings page yet: the value compiled into
-the firmware always wins, so editing `config.h` and flashing fixes an already configured board.
+language it had then.
+
+The time zone (`tz`) is a POSIX rule chosen on the settings page from the `kZones` list in
+`net.cpp` (Paris by default). Each entry also lists IANA names: the page's script compares them with
+the browser's zone and offers that zone when it differs from the board's. Only rules from the list
+are accepted on save, and the new zone applies immediately.
 
 ## API for the Mac app
 

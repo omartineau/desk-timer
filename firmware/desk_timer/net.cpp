@@ -2,7 +2,7 @@
 //
 // - Wi-Fi : WiFiManager ouvre un point d'accès « Minuteur-XXXX » tant qu'aucun réseau n'est
 //   enregistré ; la page qui s'ouvre sur le téléphone permet de choisir le réseau du bureau.
-// - Heure : NTP, fuseau de Paris par défaut.
+// - Heure : NTP ; fuseau choisi sur la page de réglages (Paris par défaut).
 // - Agenda : la carte s'annonce en Bonjour (_desktimer._tcp). L'app Mac appairée lui envoie les
 //   créneaux occupés du jour, chiffrés ; la carte n'interroge rien et le Mac n'écoute rien.
 // - Réglages : page web sur http://minuteur.local/ (ou l'adresse IP de la carte).
@@ -150,6 +150,95 @@ void handleUnpair() {
   server.send(303);
 }
 
+// --- Fuseaux horaires ------------------------------------------------------------------------
+
+// Fuseaux proposés sur la page de réglages. La carte attend une règle POSIX (décalage et dates du
+// changement d'heure) ; les noms IANA servent à reconnaître le fuseau du navigateur, qui le donne
+// sous cette forme. Le premier nom est celui affiché.
+struct Zone {
+  const char *iana;  // noms IANA, séparés par des espaces
+  const char *posix;
+};
+const Zone kZones[] = {
+    {"Pacific/Honolulu", "HST10"},
+    {"America/Anchorage America/Juneau", "AKST9AKDT,M3.2.0,M11.1.0"},
+    {"America/Los_Angeles America/Tijuana", "PST8PDT,M3.2.0,M11.1.0"},
+    {"America/Phoenix", "MST7"},
+    {"America/Denver America/Boise", "MST7MDT,M3.2.0,M11.1.0"},
+    {"America/Chicago", "CST6CDT,M3.2.0,M11.1.0"},
+    {"America/Mexico_City America/Guatemala America/Costa_Rica", "CST6"},
+    {"America/New_York America/Toronto America/Detroit America/Montreal", "EST5EDT,M3.2.0,M11.1.0"},
+    {"America/Bogota America/Lima America/Panama", "<-05>5"},
+    {"America/Halifax", "AST4ADT,M3.2.0,M11.1.0"},
+    {"America/Caracas America/La_Paz", "<-04>4"},
+    {"America/Santiago", "<-04>4<-03>,M9.1.6/24,M4.1.6/24"},
+    {"America/St_Johns", "NST3:30NDT,M3.2.0,M11.1.0"},
+    {"America/Sao_Paulo America/Argentina/Buenos_Aires America/Buenos_Aires America/Montevideo", "<-03>3"},
+    {"Atlantic/Reykjavik Africa/Abidjan Africa/Dakar UTC Etc/UTC", "GMT0"},
+    {"Europe/London", "GMT0BST,M3.5.0/1,M10.5.0"},
+    {"Europe/Dublin", "GMT0IST,M3.5.0/1,M10.5.0"},
+    {"Europe/Lisbon Atlantic/Canary Atlantic/Madeira", "WET0WEST,M3.5.0/1,M10.5.0"},
+    {"Africa/Lagos Africa/Algiers Africa/Tunis", "WAT-1"},
+    {"Europe/Paris Europe/Berlin Europe/Madrid Europe/Rome Europe/Brussels Europe/Amsterdam Europe/Zurich "
+     "Europe/Vienna Europe/Stockholm Europe/Oslo Europe/Copenhagen Europe/Warsaw Europe/Prague Europe/Budapest "
+     "Europe/Belgrade Europe/Luxembourg Europe/Monaco",
+     "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Africa/Johannesburg Africa/Maputo", "SAST-2"},
+    {"Africa/Cairo", "EET-2EEST,M4.5.5/0,M10.5.4/24"},
+    {"Europe/Athens Europe/Helsinki Europe/Kiev Europe/Kyiv Europe/Bucharest Europe/Sofia Europe/Riga "
+     "Europe/Vilnius Europe/Tallinn",
+     "EET-2EEST,M3.5.0/3,M10.5.0/4"},
+    {"Asia/Jerusalem Asia/Tel_Aviv", "IST-2IDT,M3.4.4/26,M10.5.0"},
+    {"Europe/Istanbul Asia/Riyadh Asia/Qatar Asia/Baghdad", "<+03>-3"},
+    {"Europe/Moscow", "MSK-3"},
+    {"Africa/Nairobi", "EAT-3"},
+    {"Asia/Dubai Asia/Muscat", "<+04>-4"},
+    {"Asia/Karachi", "PKT-5"},
+    {"Asia/Kolkata Asia/Calcutta", "IST-5:30"},
+    {"Asia/Bangkok Asia/Ho_Chi_Minh Asia/Saigon", "<+07>-7"},
+    {"Asia/Jakarta", "WIB-7"},
+    {"Asia/Shanghai Asia/Chongqing Asia/Taipei", "CST-8"},
+    {"Asia/Hong_Kong", "HKT-8"},
+    {"Asia/Singapore Asia/Kuala_Lumpur", "<+08>-8"},
+    {"Asia/Manila", "PST-8"},
+    {"Australia/Perth", "AWST-8"},
+    {"Asia/Tokyo", "JST-9"},
+    {"Asia/Seoul", "KST-9"},
+    {"Australia/Adelaide", "ACST-9:30ACDT,M10.1.0,M4.1.0/3"},
+    {"Australia/Brisbane", "AEST-10"},
+    {"Australia/Sydney Australia/Melbourne Australia/Canberra Australia/Hobart", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
+    {"Pacific/Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3"},
+};
+
+// Nom affiché d'un fuseau : le premier nom IANA, « / » et « _ » lisibles.
+String zoneLabel(const Zone &z) {
+  String s(z.iana);
+  const int sp = s.indexOf(' ');
+  if (sp > 0) s = s.substring(0, sp);
+  s.replace("_", " ");
+  s.replace("/", " / ");
+  return s;
+}
+
+void applyTimeZone() {
+  setenv("TZ", cfg.tz, 1);
+  tzset();
+}
+
+String zoneSelect() {
+  String s = "<select name=tz id=tz>";
+  bool known = false;
+  for (const Zone &z : kZones) {
+    const bool sel = strcmp(z.posix, cfg.tz) == 0 && !known;
+    known |= sel;
+    s += String("<option value=\"") + z.posix + "\" data-z=\"" + z.iana + "\"" + (sel ? " selected" : "") + ">" +
+         zoneLabel(z) + "</option>";
+  }
+  // Règle enregistrée hors de la liste : on la garde, proposée telle quelle.
+  if (!known) s += String("<option value=\"") + html(cfg.tz) + "\" selected>" + html(cfg.tz) + "</option>";
+  return s + "</select>";
+}
+
 // --- Page de réglages ----------------------------------------------------------------------
 
 String hhmm(uint16_t m) {
@@ -193,7 +282,7 @@ String input(const char *name, const String &value, const char *type = "text", c
 
 void handleRoot() {
   String h;
-  h.reserve(12000);
+  h.reserve(16000);
   // L'attribut lang fait choisir au navigateur les formes chinoises ou japonaises des caractères.
   static const char *const kHtmlLang[kLangCount] = {"fr", "en", "es", "pt-BR", "zh-Hans", "ja"};
   h += String("<!doctype html><html lang=") + kHtmlLang[(int)cfg.lang] + ">";
@@ -209,6 +298,15 @@ void handleRoot() {
            String("<select name=lang>") + option(0, (int)cfg.lang, "Français") + option(1, (int)cfg.lang, "English") +
                option(2, (int)cfg.lang, "Español") + option(3, (int)cfg.lang, "Português") +
                option(4, (int)cfg.lang, "中文") + option(5, (int)cfg.lang, "日本語") + "</select>");
+  h += row(L("Fuseau horaire", "Time zone"), zoneSelect());
+  // Le navigateur connaît son fuseau : s'il diffère de celui de la carte, on le propose.
+  h += String("<p id=tzhint hidden>") + L("Ce navigateur est à l'heure de ", "This browser is on ") +
+       "<b id=tzname></b>. <a href=# id=tzuse>" + L("Choisir ce fuseau", "Use this time zone") + "</a></p>";
+  h += F("<script>(function(){var b=Intl.DateTimeFormat().resolvedOptions().timeZone,s=document.getElementById('tz');"
+         "for(var i=0;i<s.options.length;i++){var o=s.options[i];if(o.dataset.z&&o.dataset.z.split(' ').indexOf(b)>=0){"
+         "if(!o.selected){document.getElementById('tzname').textContent=o.text;document.getElementById('tzhint').hidden=false;"
+         "document.getElementById('tzuse').onclick=function(e){e.preventDefault();o.selected=true;"
+         "document.getElementById('tzhint').hidden=true;};}break;}}})();</script>");
   h += String("<h2>") + L("Le matin", "Morning") + "</h2>";
   h += row(L("Prénom affiché", "Name shown"), input("name", html(cfg.name)));
   h += row(L("Heure du bonjour", "Morning check-in"), input("checkin", hhmm(cfg.checkin), "time"));
@@ -284,6 +382,16 @@ void readNum(const char *name, T &field, int lo, int hi) {
 void handleSave() {
   if (!sameOrigin()) return server.send(403, "text/plain", "Forbidden");
   if (server.hasArg("lang")) cfg.lang = (Lang)constrain(server.arg("lang").toInt(), 0, kLangCount - 1);
+  // Fuseau : seulement une règle de la liste, ou celle déjà enregistrée ; appliqué tout de suite.
+  if (server.hasArg("tz")) {
+    const String tz = server.arg("tz");
+    bool ok = tz == cfg.tz;
+    for (const Zone &z : kZones) ok |= tz == z.posix;
+    if (ok && tz != cfg.tz) {
+      strlcpy(cfg.tz, tz.c_str(), sizeof(cfg.tz));
+      applyTimeZone();
+    }
+  }
   if (server.hasArg("name")) strlcpy(cfg.name, server.arg("name").c_str(), sizeof(cfg.name));
   cfg.checkin = parseHhmm(server.arg("checkin"), cfg.checkin);
   cfg.amFrom = parseHhmm(server.arg("amFrom"), cfg.amFrom);

@@ -28,7 +28,9 @@ if [[ ! -f "$sketch_dir/chimes.h" || "$work_root/tools/desk_timer_chimes.py" -nt
 fi
 
 # LVGL lit la configuration du minuteur, pas celle partagée des exemples Waveshare.
-lv_conf="-DLV_CONF_PATH=$sketch_dir/lv_conf.h"
+# Entre guillemets : arduino-cli découpe ces options sur les espaces, et un chemin de dépôt qui en
+# contient serait coupé en deux.
+lv_conf="\"-DLV_CONF_PATH=$sketch_dir/lv_conf.h\""
 
 mkdir -p "$output_dir" "$build_dir"
 arduino-cli compile \

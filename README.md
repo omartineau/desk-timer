@@ -64,7 +64,7 @@ or Exchange calendars.
 
 ## Installation
 
-Steps 1 to 5 are enough for a standalone timer; step 6 adds the Mac app. The first time, most of
+Steps 1 to 4 are enough for a standalone timer; step 5 adds the Mac app. The first time, most of
 the wait is downloading the build tools.
 
 ### What you need
@@ -97,22 +97,7 @@ cd desk-timer
 ./scripts/bootstrap.sh
 ```
 
-### 2. Set the time zone
-
-The board is set to Paris time, and this cannot be changed from its web page yet. Anywhere else,
-edit `tz` in [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h) before flashing, in
-POSIX format. To fix it later, edit the same line and flash again.
-
-| Place | `tz` value |
-| --- | --- |
-| Paris, Brussels, Geneva (default) | `CET-1CEST,M3.5.0,M10.5.0/3` |
-| London, Lisbon | `GMT0BST,M3.5.0/1,M10.5.0` |
-| Montreal, New York | `EST5EDT,M3.2.0,M11.1.0` |
-| Los Angeles | `PST8PDT,M3.2.0,M11.1.0` |
-| Tokyo | `JST-9` |
-| Shanghai | `CST-8` |
-
-### 3. Flash the board
+### 2. Flash the board
 
 Plug the board into the Mac with the USB-C cable, then:
 
@@ -124,7 +109,7 @@ The script finds the board on its own when only one is plugged in; otherwise, gi
 listed by `ls /dev/cu.usbmodem*`. The first build takes a few minutes. The script ends with
 “Timer flashed on …” and the board restarts.
 
-### 4. Connect the board to Wi-Fi
+### 3. Connect the board to Wi-Fi
 
 <img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Wi-Fi setup screen">
 
@@ -137,13 +122,15 @@ listed by `ls /dev/cu.usbmodem*`. The first build takes a few minutes. The scrip
 The board remembers this network. If one day it does not answer within 20 seconds at startup, the
 board opens the `DeskTimer-XXXX` network again so you can pick another one.
 
-### 5. Place and set up the timer
+### 4. Place and set up the timer
 
 Stand it **USB port on top**, as the display is rotated for that, and plug it into a USB charger.
 It has no battery-backed clock: at every start it gets the time again over Wi-Fi.
 
-From a computer or phone on the same Wi-Fi, open **http://desktimer.local/**. This page sets the
-language, the name in the morning greeting and its time, the stand-up reminder windows, pomodoro durations, colours, digital
+From a computer or phone on the same Wi-Fi, open **http://desktimer.local/**. Start with the
+**time zone** (Paris by default): if your browser is in another one, the page offers it, and
+**Use this time zone** selects it; then **Save**. This page also sets the language, the name in the
+morning greeting and its time, the stand-up reminder windows, pomodoro durations, colours, digital
 time or watch hand, day and night brightness, sounds and volume. Six languages: English, French,
 Spanish, Portuguese, Chinese and Japanese.
 
@@ -153,7 +140,7 @@ language, open the page again at its new address.
 
 The next morning at 9 am, the timer asks whether you are in: that starts its day.
 
-### 6. Install the Mac app (optional)
+### 5. Install the Mac app (optional)
 
 Build the app on the Mac that has your calendars:
 
@@ -200,11 +187,11 @@ app older than the board, or the other way round, still works but merges back-to
 | Flashing says “No board found, or several” | Try another cable: many only charge. With several boards plugged in, give the port: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Your network is not in the list | The board only sees 2.4 GHz. On a router that shares one name across both bands, the network still shows up. |
 | The board stays on **Setting the time** | The network blocks internet time (NTP). Try another network, for example your phone's hotspot. |
-| The time is off by one or more hours | The time zone is wrong: see step 2, then flash again. |
+| The time is off by one or more hours | The time zone is wrong: choose yours on the settings page (step 4). |
 | `desktimer.local` does not open | Check the board's language, the name depends on it. Otherwise, open the board's IP address, listed among the devices on your router. |
 | The app says “No timer found on this network” | The Mac and the board must be on the same Wi-Fi; guest networks often isolate devices. Also check that Desk Timer is allowed in System Settings → Privacy & Security → Local Network. |
-| The app asks you to “Pair the timer again” | The board forgot this Mac (**Forget this Mac** button on its web page). Pair again as in step 6. |
-| The app says “The timer's clock and this Mac's clock disagree.” | The board's time zone is not the Mac's: see step 2. |
+| The app asks you to “Pair the timer again” | The board forgot this Mac (**Forget this Mac** button on its web page). Pair again as in step 5. |
+| The app says “The timer's clock and this Mac's clock disagree.” | The board's time zone is not the Mac's: choose the same one on the settings page (step 4). |
 | A meeting does not show up | Check that its calendar is ticked in the app. All-day events, events marked *free*, declined invitations and anything outside 8 am to 8 pm do not count. |
 
 ## Security

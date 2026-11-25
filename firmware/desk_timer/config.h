@@ -45,7 +45,7 @@ struct Settings {
   uint8_t brightness = 230; // luminosité de jour, 0 à 255
   Hand hand = Hand::Digital;
   char bridge[64] = "";     // inutilisé depuis l'app Mac ; gardé pour lire les réglages enregistrés
-  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
+  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";  // règle POSIX, choisie sur la page de réglages
   // Nuit : de la fin de la journée au matin, l'écran passe en veille et baisse sa luminosité.
   uint8_t nightBrightness = 50;
   uint16_t nightFrom = 20 * 60, nightTo = 7 * 60;
