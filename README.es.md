@@ -129,24 +129,24 @@ Conecta la placa al Mac con el cable USB-C y luego:
 
 El script encuentra la placa por sí solo cuando solo hay una conectada; si no, indícale el puerto,
 que aparece con `ls /dev/cu.usbmodem*`. La primera compilación tarda unos minutos. El script termina
-con “Minuteur flashé sur …” (“temporizador programado en …”) y la placa se reinicia.
+con “Timer flashed on …” (“temporizador programado en …”) y la placa se reinicia.
 
 ### 4. Conectar la placa al Wi-Fi
 
-<img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Pantalla de configuración del Wi-Fi, en francés en el primer arranque">
+<img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Pantalla de configuración del Wi-Fi, en inglés en el primer arranque">
 
-En el primer arranque, la placa está en francés; la pasarás a español en el paso 5.
+En el primer arranque, la placa está en inglés; la pasarás a español en el paso 5.
 
-1. La placa muestra **Wi-Fi à configurer** (“configurar el Wi-Fi”) y un nombre de red,
-   `Minuteur-XXXX`.
+1. La placa muestra **Set up Wi-Fi** (“configurar el Wi-Fi”) y un nombre de red,
+   `DeskTimer-XXXX`.
 2. En tu móvil, conéctate a esa red; no tiene contraseña.
 3. La página de configuración se abre sola (si no, abre `http://192.168.4.1` en el navegador). Toca
    **Configure WiFi**, elige tu red, escribe su contraseña y luego **Save**.
-4. La placa muestra **Connexion au Wi-Fi** (“conectando”), luego **Mise à l'heure** (“ajustando la
+4. La placa muestra **Connecting to Wi-Fi** (“conectando”), luego **Setting the time** (“ajustando la
    hora”) y después la esfera.
 
 La placa recuerda esta red. Si algún día no responde en 20 segundos al arrancar, la placa vuelve a
-abrir la red `Minuteur-XXXX` para que elijas otra.
+abrir la red `DeskTimer-XXXX` para que elijas otra.
 
 ### 5. Colocar y configurar el temporizador
 
@@ -154,7 +154,7 @@ Colócalo **con el puerto USB hacia arriba**, ya que la pantalla está girada pa
 conéctalo a un cargador USB. No tiene reloj con batería: en cada arranque vuelve a obtener la hora
 por Wi-Fi.
 
-Desde un ordenador o un móvil conectado al mismo Wi-Fi, abre **http://minuteur.local/**. El primer
+Desde un ordenador o un móvil conectado al mismo Wi-Fi, abre **http://desktimer.local/**. El primer
 ajuste de esa página es el idioma: elige **Español** y guarda. Esta página también permite ajustar el
 nombre del saludo de la mañana y su hora, las franjas del aviso para ponerte de pie, la duración de
 los pomodoros, los colores, la hora en cifras o con aguja, el brillo de día y de noche, los sonidos y
@@ -211,9 +211,9 @@ las reuniones seguidas.
 
 | Lo que ves | Qué hacer |
 | --- | --- |
-| Al programar aparece “Port ambigu ou absent” (ningún puerto o varios) | Prueba con otro cable: muchos solo cargan. Con varias placas conectadas, indica el puerto: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
+| Al programar aparece “No board found, or several” (ningún puerto o varios) | Prueba con otro cable: muchos solo cargan. Con varias placas conectadas, indica el puerto: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Tu red no aparece en la lista | La placa solo ve el 2,4 GHz. En un router que usa el mismo nombre para las dos bandas, la red aparece igualmente. |
-| La placa se queda en **Mise à l'heure** / **Ajustando la hora** | La red bloquea la hora por internet (NTP). Prueba con otra red, por ejemplo el punto de acceso de tu móvil. |
+| La placa se queda en **Setting the time** / **Ajustando la hora** | La red bloquea la hora por internet (NTP). Prueba con otra red, por ejemplo el punto de acceso de tu móvil. |
 | La hora está desfasada una o varias horas | La zona horaria es incorrecta: consulta el paso 2 y vuelve a programar la placa. |
 | `temporizador.local` no se abre | Comprueba el idioma de la placa, ya que el nombre depende de él. Si no, abre la dirección IP de la placa, que aparece entre los dispositivos de tu router. |
 | La app dice “No hay ningún temporizador en esta red” | El Mac y la placa deben estar en el mismo Wi-Fi; las redes de invitados suelen aislar los dispositivos. Comprueba también que Desk Timer tenga permiso en Ajustes del Sistema → Privacidad y seguridad → Red local. |
@@ -259,8 +259,6 @@ esfera, el **amanecer** abre *Mi día* y el **pequeño temporizador** abre el se
 temporizador.
 
 ## Para desarrolladores
-
-La documentación técnica de cada parte está en francés.
 
 ### Organización del repositorio
 

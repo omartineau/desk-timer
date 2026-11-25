@@ -50,7 +50,7 @@ struct Settings {
   uint8_t nightBrightness = 50;
   uint16_t nightFrom = 20 * 60, nightTo = 7 * 60;
   // Les champs ajoutés se placent ici, à la fin : les réglages déjà enregistrés restent lisibles.
-  Lang lang = Lang::Fr;
+  Lang lang = Lang::En;  // anglais au premier démarrage ; une carte déjà réglée garde sa langue
 };
 
 extern Settings cfg;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compile l'écran du minuteur pour le Mac et enregistre une image par étape d'une journée type.
-#   ./scripts/simulate-desk-timer.sh [dossier de sortie] [fr|en|es|pt|zh|ja]
+#   ./scripts/simulate-desk-timer.sh [dossier de sortie] [en|fr|es|pt|zh|ja]
 #   ./scripts/simulate-desk-timer.sh --video dossier       vidéo de démonstration (voir desk-timer-video.sh)
 set -euo pipefail
 
@@ -13,7 +13,7 @@ build="$work_root/.context/desk_timer_sim"
 out="${1:-$build/images}"
 
 if [[ ! -d "$lvgl" ]]; then
-  echo "LVGL absent. Lancez d'abord ./scripts/bootstrap.sh" >&2
+  echo "LVGL missing. Run ./scripts/bootstrap.sh first." >&2
   exit 1
 fi
 [[ -f "$sketch/chimes.h" ]] || python3 "$work_root/tools/desk_timer_chimes.py"
@@ -55,5 +55,5 @@ clang++ -std=c++17 "${flags[@]}" "$sim/sim.cpp" "$sim/video.cpp" "$sketch/ui.cpp
 if [[ "${1:-}" == "--video" ]]; then
   "$build/sim" --video "$2"
 else
-  "$build/sim" "$out" "${2:-fr}"
+  "$build/sim" "$out" "${2:-en}"
 fi

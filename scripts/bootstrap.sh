@@ -14,7 +14,7 @@ vendor_dir="$work_root/.context/vendor-waveshare"
 # CST9217, LVGL 8.4, codec ES8311.
 vendor_commit="6d19f7e16fb9a3be219e9eed43ca9eb56c88d01c"
 
-command -v arduino-cli >/dev/null || { echo "arduino-cli est requis : brew install arduino-cli" >&2; exit 1; }
+command -v arduino-cli >/dev/null || { echo "arduino-cli is required: brew install arduino-cli" >&2; exit 1; }
 
 mkdir -p "$arduino_root/config" "$arduino_root/data" "$arduino_root/downloads" "$arduino_root/user"
 if [[ ! -f "$config_file" ]]; then
@@ -43,4 +43,4 @@ if [[ "$(git -C "$vendor_dir" rev-parse HEAD 2>/dev/null || true)" != "$vendor_c
   git -C "$vendor_dir" checkout -q --detach FETCH_HEAD
 fi
 
-echo "Environnement prêt. Compiler : ./scripts/build-desk-timer.sh"
+echo "Environment ready. Build with: ./scripts/build-desk-timer.sh"

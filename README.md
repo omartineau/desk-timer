@@ -122,38 +122,34 @@ Plug the board into the Mac with the USB-C cable, then:
 
 The script finds the board on its own when only one is plugged in; otherwise, give it the port,
 listed by `ls /dev/cu.usbmodem*`. The first build takes a few minutes. The script ends with
-“Minuteur flashé sur …” and the board restarts.
+“Timer flashed on …” and the board restarts.
 
 ### 4. Connect the board to Wi-Fi
 
-<img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Wi-Fi setup screen, in French on first start">
+<img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Wi-Fi setup screen">
 
-On first start the board speaks French; you will switch it to English in step 5.
-
-1. The board shows **Wi-Fi à configurer** (“set up Wi-Fi”) and a network name, `Minuteur-XXXX`.
+1. The board shows **Set up Wi-Fi** and a network name, `DeskTimer-XXXX`.
 2. On your phone, join that network; it has no password.
 3. The setup page opens on its own (otherwise, open `http://192.168.4.1` in the browser). Tap
    **Configure WiFi**, pick your network, enter its password, then **Save**.
-4. The board shows **Connexion au Wi-Fi** (“connecting”), then **Mise à l'heure** (“setting the
-   time”), then the watch face.
+4. The board shows **Connecting to Wi-Fi**, then **Setting the time**, then the watch face.
 
 The board remembers this network. If one day it does not answer within 20 seconds at startup, the
-board opens the `Minuteur-XXXX` network again so you can pick another one.
+board opens the `DeskTimer-XXXX` network again so you can pick another one.
 
 ### 5. Place and set up the timer
 
 Stand it **USB port on top**, as the display is rotated for that, and plug it into a USB charger.
 It has no battery-backed clock: at every start it gets the time again over Wi-Fi.
 
-From a computer or phone on the same Wi-Fi, open **http://minuteur.local/**. The first setting on
-that page is the language: choose **English** and save. This page also sets the name in the
-morning greeting and its time, the stand-up reminder windows, pomodoro durations, colours, digital
+From a computer or phone on the same Wi-Fi, open **http://desktimer.local/**. This page sets the
+language, the name in the morning greeting and its time, the stand-up reminder windows, pomodoro durations, colours, digital
 time or watch hand, day and night brightness, sounds and volume. Six languages: English, French,
 Spanish, Portuguese, Chinese and Japanese.
 
 The board's network name follows its language: `desktimer.local` in English, Chinese and Japanese,
-`minuteur.local` in French, `temporizador.local` in Spanish and Portuguese. Once switched to
-English, the page is at **http://desktimer.local/**.
+`minuteur.local` in French, `temporizador.local` in Spanish and Portuguese. After changing the
+language, open the page again at its new address.
 
 The next morning at 9 am, the timer asks whether you are in: that starts its day.
 
@@ -201,9 +197,9 @@ app older than the board, or the other way round, still works but merges back-to
 
 | What you see | What to do |
 | --- | --- |
-| Flashing says “Port ambigu ou absent” (no or several ports) | Try another cable: many only charge. With several boards plugged in, give the port: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
+| Flashing says “No board found, or several” | Try another cable: many only charge. With several boards plugged in, give the port: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Your network is not in the list | The board only sees 2.4 GHz. On a router that shares one name across both bands, the network still shows up. |
-| The board stays on **Mise à l'heure** / **Setting the time** | The network blocks internet time (NTP). Try another network, for example your phone's hotspot. |
+| The board stays on **Setting the time** | The network blocks internet time (NTP). Try another network, for example your phone's hotspot. |
 | The time is off by one or more hours | The time zone is wrong: see step 2, then flash again. |
 | `desktimer.local` does not open | Check the board's language, the name depends on it. Otherwise, open the board's IP address, listed among the devices on your router. |
 | The app says “No timer found on this network” | The Mac and the board must be on the same Wi-Fi; guest networks often isolate devices. Also check that Desk Timer is allowed in System Settings → Privacy & Security → Local Network. |
@@ -248,8 +244,6 @@ Key2 is not used: it is wired to power management, and a long press turns the bo
 watch face, the **sunrise** opens *My day* and the **small timer** opens the timer picker.
 
 ## For developers
-
-The technical documentation of each part is in French.
 
 ### Repository layout
 

@@ -154,7 +154,7 @@ int runVideo(const char *outDir);  // video.cpp
 int main(int argc, char **argv) {
   const bool video = argc > 1 && std::string(argv[1]) == "--video";
   outDir = argc > 1 ? argv[1] : "sim-out";
-  // Deuxième argument : langue de l'écran, fr (par défaut), en, es, pt, zh ou ja.
+  // Deuxième argument : langue de l'écran, en (par défaut), fr, es, pt, zh ou ja.
   static const char *const kLangs[dt::kLangCount] = {"fr", "en", "es", "pt", "zh", "ja"};
   for (int i = 0; i < dt::kLangCount && argc > 2 && !video; i++)
     if (std::string(argv[2]) == kLangs[i]) dt::cfg.lang = (dt::Lang)i;

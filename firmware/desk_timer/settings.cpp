@@ -1,6 +1,7 @@
 // Sauvegarde des réglages dans la NVS. Le bloc est versionné : un changement de structure
 // remet les valeurs par défaut au lieu de lire des octets décalés.
 #include <Preferences.h>
+#include <stddef.h>
 
 #include "config.h"
 
@@ -21,6 +22,9 @@ void loadSettings() {
   const size_t stored = prefs.getBytesLength("cfg");
   if ((version == 2 || version == kVersion) && stored > 0 && stored <= sizeof(Settings)) {
     prefs.getBytes("cfg", &cfg, stored);
+    // Réglages enregistrés avant le choix de la langue : la carte était alors en français, elle
+    // le reste malgré le passage du défaut à l'anglais.
+    if (stored <= offsetof(Settings, lang)) cfg.lang = Lang::Fr;
   }
   prefs.end();
   // Le fuseau ne se règle pas depuis la page web : celui du firmware fait foi, pour qu'un

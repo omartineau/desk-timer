@@ -42,7 +42,7 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 # 3. Signature : runtime durci, bac à sable, horodatage Apple.
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}"
 if [[ -z "$identity" ]]; then
-  echo "Aucun certificat Developer ID : signature locale seulement (l'app ne s'ouvrira que sur ce Mac)." >&2
+  echo "No Developer ID certificate: local signature only (the app will only open on this Mac)." >&2
   identity="-"
   timestamp=()
 else
@@ -67,5 +67,5 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$dmg"
 fi
-echo "App : $app"
-echo "Image disque : $dmg"
+echo "App: $app"
+echo "Disk image: $dmg"

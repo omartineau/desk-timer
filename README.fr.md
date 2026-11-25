@@ -124,34 +124,39 @@ Brancher la carte au Mac en USB-C, puis :
 
 Le script trouve la carte seul quand une seule est branchée ; sinon, lui donner le port, visible
 avec `ls /dev/cu.usbmodem*`. La première compilation prend quelques minutes. Le script se termine
-par « Minuteur flashé sur … » et la carte redémarre.
+par « Timer flashed on … » et la carte redémarre.
 
 ### 4. Connecter la carte au Wi-Fi
 
-<img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Écran de configuration du Wi-Fi">
+<img src="docs/desk_timer/en/wifi.png" width="200" align="right" alt="Écran de configuration du Wi-Fi">
 
-1. La carte affiche **Wi-Fi à configurer** et le nom d'un réseau, `Minuteur-XXXX`.
+Au premier démarrage, la carte est en anglais ; elle passera en français à l'étape 5.
+
+1. La carte affiche **Set up Wi-Fi** (« configurer le Wi-Fi ») et le nom d'un réseau,
+   `DeskTimer-XXXX`.
 2. Sur le téléphone, rejoindre ce réseau ; il n'a pas de mot de passe.
 3. La page de configuration s'ouvre seule (sinon, ouvrir `http://192.168.4.1` dans le
    navigateur). Toucher **Configure WiFi**, choisir le réseau du bureau, saisir son mot de passe,
    puis **Save**.
-4. La carte affiche **Connexion au Wi-Fi**, puis **Mise à l'heure**, puis le cadran.
+4. La carte affiche **Connecting to Wi-Fi**, puis **Setting the time**, puis le cadran.
 
 La carte retient ce réseau. Si un jour il ne répond plus pendant 20 secondes au démarrage, elle
-rouvre d'elle-même le réseau `Minuteur-XXXX` pour en choisir un autre.
+rouvre d'elle-même le réseau `DeskTimer-XXXX` pour en choisir un autre.
 
 ### 5. Poser et régler le minuteur
 
 La poser **prise USB en haut**, l'affichage est tourné pour cela, et la brancher sur un chargeur
 USB. Elle n'a pas d'horloge sur pile : à chaque démarrage, elle reprend l'heure par le Wi-Fi.
 
-Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://minuteur.local/**. Cette
-page règle la langue, le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
+Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://desktimer.local/**. Le
+premier réglage de la page est la langue : choisir **Français** et enregistrer. Cette page règle
+aussi le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
 pomodoro, les couleurs, l'heure en chiffres ou à aiguille, la luminosité de jour et de nuit, les
 sons et le volume. Six langues : français, anglais, espagnol, portugais, chinois et japonais.
 
 Le nom de la carte suit sa langue : `minuteur.local` en français, `temporizador.local` en espagnol
-et en portugais, `desktimer.local` dans les autres langues.
+et en portugais, `desktimer.local` dans les autres langues. Une fois la carte en français, la page
+est à **http://minuteur.local/**.
 
 Le lendemain matin, à 9 h, le minuteur demande si vous êtes là : c'est le début de sa journée.
 
@@ -202,9 +207,9 @@ rendez-vous qui se suivent.
 
 | Ce qu'on voit | Ce qu'il faut faire |
 | --- | --- |
-| Le flash répond « Port ambigu ou absent » | Essayer un autre câble : beaucoup ne font que charger. Avec plusieurs cartes branchées, donner le port : `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
+| Le flash répond « No board found, or several » | Essayer un autre câble : beaucoup ne font que charger. Avec plusieurs cartes branchées, donner le port : `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
 | Le réseau du bureau n'apparaît pas dans la liste | La carte ne voit que le 2,4 GHz. Sur une box qui mélange les deux bandes sous un même nom, le réseau apparaît quand même. |
-| La carte reste sur **Mise à l'heure** | Le réseau bloque l'heure par Internet (NTP). Essayer un autre réseau, par exemple le partage de connexion du téléphone. |
+| La carte reste sur **Setting the time** (**Mise à l'heure** en français) | Le réseau bloque l'heure par Internet (NTP). Essayer un autre réseau, par exemple le partage de connexion du téléphone. |
 | L'heure est décalée d'une ou plusieurs heures | Le fuseau horaire n'est pas le bon : voir l'étape 2, puis reflasher. |
 | `minuteur.local` ne s'ouvre pas | Vérifier la langue de la carte, le nom en dépend. Sinon, ouvrir l'adresse IP de la carte, visible dans la liste des appareils de la box. |
 | L'app indique « Aucun minuteur sur ce réseau » | Le Mac et la carte doivent être sur le même Wi-Fi ; les réseaux invités isolent souvent les appareils. Vérifier aussi que Desk Timer est autorisé dans Réglages Système → Confidentialité et sécurité → Réseau local. |

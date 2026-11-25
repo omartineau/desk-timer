@@ -1,93 +1,99 @@
-# Firmware du minuteur — AMOLED 1.75C
+# Timer firmware — AMOLED 1.75C
 
-Fiche technique du firmware. Le fonctionnement et l'installation sont décrits dans le
-[README du dépôt](../../README.fr.md).
+Technical notes on the firmware. What the timer does and how to install it are described in the
+[repository README](../../README.md).
 
-Arduino-ESP32 3.3.11 et LVGL 8.4, pour la Waveshare ESP32-S3-Touch-AMOLED-1.75C. Un seul objet
-LVGL plein écran est redessiné à la demande : chaque écran est une fonction qui trace arcs,
-disques, traits et textes dans le repère logique de la maquette (360 × 360), mis à l'échelle de la
-dalle 466 × 466. Affichage et tactile sont tournés de 180° pour une carte posée prise USB en haut.
+Arduino-ESP32 3.3.11 and LVGL 8.4, for the Waveshare ESP32-S3-Touch-AMOLED-1.75C. A single
+full-screen LVGL object is redrawn on demand: each screen is a function that draws arcs, discs,
+lines and text in the mock-up's logical coordinates (360 × 360), scaled to the 466 × 466 panel.
+Display and touch are rotated by 180° for a board standing with its USB port on top.
 
-## Compiler et flasher
-
-```sh
-./scripts/bootstrap.sh                               # une fois
-./scripts/build-desk-timer.sh                        # compile sans toucher la carte
-./scripts/flash-desk-timer.sh /dev/cu.usbmodemXXXX   # compile puis flashe
-```
-
-Le flash ne réécrit que l'application : le Wi-Fi enregistré, les réglages et l'appairage restent
-dans la NVS de la carte.
-
-## Fichiers
-
-| Fichier | Rôle |
-| --- | --- |
-| `desk_timer.ino` | écran CO5300, LVGL, tactile CST9217, bouton Key1, luminosité |
-| `ui.cpp` | logique de la journée, minuteurs, rappels et dessin des écrans |
-| `net.cpp` | portail Wi-Fi, heure NTP, annonce Bonjour, API de l'app Mac, page de réglages |
-| `pairing.cpp` | appairage X25519 et déchiffrement AES-256-GCM des agendas (mbedTLS) |
-| `audio.cpp`, `es8311.*` | codec ES8311 et lecture des sons ; pilote repris de l'exemple Waveshare |
-| `settings.cpp`, `config.h` | réglages par défaut et sauvegarde en NVS |
-| `i18n.cpp` | traductions espagnol, portugais, chinois et japonais, retrouvées par le texte anglais |
-| `font_*.c` | Montserrat avec le Latin-1 ; `font_*_zh.c` et `font_*_ja.c` : Noto Sans CJK réduite aux caractères de l'écran |
-| `lv_conf.h` | configuration LVGL propre au minuteur |
-| `chimes.h` | sons, générés à la compilation par `tools/desk_timer_chimes.py`, non versionnés |
-
-## API pour l'app Mac
-
-La carte s'annonce en Bonjour sous `_desktimer._tcp`, avec son identifiant et son état
-d'appairage dans l'enregistrement TXT.
-
-| Requête | Rôle |
-| --- | --- |
-| `GET /api/info` | identifiant, nom réseau, appairée ou non |
-| `POST /api/pair/start` | `{"pub", "name"}` : clé publique X25519 du Mac ; la carte affiche le code et répond avec sa clé |
-| `POST /api/pair/status` | `{"pub"}` : `pending`, `accepted`, `rejected` ou `none` |
-| `POST /api/agenda` | base64 de nonce + texte chiffré + étiquette ; 401 si la clé ne convient pas, 409 si le message est ancien ou d'un autre jour |
-
-Dérivations, identiques dans l'app (`Crypto.swift`) :
-
-```
-secret = X25519(clé privée, clé publique de l'autre)
-clé    = SHA-256("desk-timer key v1"  || secret || pub Mac || pub carte)
-code   = SHA-256("desk-timer code v1" || secret || pub Mac || pub carte)[0..4] mod 1 000 000
-envoi  = AES-256-GCM, nonce 12 octets, données associées "desk-timer agenda v1"
-```
-
-Le texte chiffré est `{"date","slots","meetings","events","ts"}` : 24 lettres pour les demi-heures
-de 8 h à 20 h (`m` occupé, `.` libre), qui colorent la couronne ; les rendez-vous exacts, en
-minutes depuis minuit (`"660-720,720-780"`), qui lancent chaque minuteur à la bonne minute et
-gardent distincts deux rendez-vous qui se suivent ; le nombre de rendez-vous et un horodatage en
-millisecondes. Sans `meetings` (app plus ancienne), la carte prend chaque bloc jaune de la couronne
-pour un seul rendez-vous. La carte refuse un horodatage plus ancien que le dernier accepté ou
-éloigné de plus de dix minutes de son heure.
-
-## Traductions et polices
-
-Chaque texte passe par `L("français", "English")`, et `i18n.cpp` en donne les quatre autres
-langues. Après une modification :
+## Build and flash
 
 ```sh
-python3 tools/desk_timer_i18n.py     # textes sans traduction
-./tools/desk_timer_fonts.sh          # polices remises à jour, y compris les caractères CJK
+./scripts/bootstrap.sh                               # once
+./scripts/build-desk-timer.sh                        # build without touching the board
+./scripts/flash-desk-timer.sh /dev/cu.usbmodemXXXX   # build, then flash
 ```
 
-Les polices intégrées à LVGL 8 s'arrêtent à l'ASCII : Montserrat est convertie avec le Latin-1, qui
-couvre aussi l'espagnol et le portugais. Le chinois et le japonais ont leurs propres polices,
-limitées aux caractères des textes et qui renvoient à Montserrat pour le latin et les chiffres.
-Les sons sont la synthèse de la maquette réécrite en Python : mêmes notes, mêmes enveloppes.
+Flashing only rewrites the application: the saved Wi-Fi, settings and pairing stay in the board's
+NVS.
 
-## Simulateur
+## Files
 
-`./scripts/simulate-desk-timer.sh [dossier] [fr|en|es|pt|zh|ja]` compile `ui.cpp` et LVGL pour le
-Mac, déroule une journée type et enregistre une image PNG par étape. Il sert aussi aux copies
-d'écran (`desk-timer-screenshots.sh`) et à la vidéo de démonstration (`desk-timer-video.sh`, dont
-les légendes sont dans `tools/desk_timer_sim/video.cpp`). Le décalage anti-marquage y est coupé
-pour que les images restent stables.
+| File | Role |
+| --- | --- |
+| `desk_timer.ino` | CO5300 display, LVGL, CST9217 touch, Key1 button, brightness |
+| `ui.cpp` | day logic, timers, reminders and screen drawing |
+| `net.cpp` | Wi-Fi portal, NTP time, Bonjour announcement, Mac app API, settings page |
+| `pairing.cpp` | X25519 pairing and AES-256-GCM decryption of calendars (mbedTLS) |
+| `audio.cpp`, `es8311.*` | ES8311 codec and sound playback; driver taken from the Waveshare example |
+| `settings.cpp`, `config.h` | default settings and NVS storage |
+| `i18n.cpp` | Spanish, Portuguese, Chinese and Japanese translations, looked up by the English text |
+| `font_*.c` | Montserrat with Latin-1; `font_*_zh.c` and `font_*_ja.c`: Noto Sans CJK cut down to the characters on screen |
+| `lv_conf.h` | LVGL configuration for the timer |
+| `chimes.h` | sounds, generated at build time by `tools/desk_timer_chimes.py`, not versioned |
 
-## À valider sur la carte
+## Settings
 
-- appairage complet avec l'app Mac : même code des deux côtés, puis premier agenda reçu ;
-- fluidité du dessin pendant les animations (pulsation, comète) ;
-- volume réel du haut-parleur et absence de souffle.
+Settings are stored in NVS as one versioned block. New fields are added at the end of `Settings`,
+so a block saved by an older firmware still loads and the new fields keep their defaults. The board
+starts in English; a board whose saved block predates the language field stays in French, the
+language it had then. The time zone (`tz`) is not on the settings page yet: the value compiled into
+the firmware always wins, so editing `config.h` and flashing fixes an already configured board.
+
+## API for the Mac app
+
+The board announces itself over Bonjour as `_desktimer._tcp`, with its identifier and pairing
+state in the TXT record.
+
+| Request | Role |
+| --- | --- |
+| `GET /api/info` | identifier, network name, paired or not |
+| `POST /api/pair/start` | `{"pub", "name"}`: the Mac's X25519 public key; the board shows the code and answers with its own key |
+| `POST /api/pair/status` | `{"pub"}`: `pending`, `accepted`, `rejected` or `none` |
+| `POST /api/agenda` | base64 of nonce + ciphertext + tag; 401 if the key does not match, 409 if the message is stale or for another day |
+
+Derivations, identical in the app (`Crypto.swift`):
+
+```
+secret = X25519(own private key, peer public key)
+key    = SHA-256("desk-timer key v1"  || secret || Mac pub || board pub)
+code   = SHA-256("desk-timer code v1" || secret || Mac pub || board pub)[0..4] mod 1 000 000
+update = AES-256-GCM, 12-byte nonce, associated data "desk-timer agenda v1"
+```
+
+The plaintext is `{"date","slots","meetings","events","ts"}`: 24 letters for the half hours from
+8 am to 8 pm (`m` busy, `.` free), which colour the ring; the exact meetings, in minutes since
+midnight (`"660-720,720-780"`), which start each timer at the right minute and keep back-to-back
+meetings apart; the number of meetings; and a timestamp in milliseconds. Without `meetings` (older
+app), the board treats each yellow block on the ring as a single meeting. The board rejects a
+timestamp older than the last one accepted or more than ten minutes away from its own clock.
+
+## Translations and fonts
+
+Every string goes through `L("français", "English")`, and `i18n.cpp` provides the four other
+languages. After a change:
+
+```sh
+python3 tools/desk_timer_i18n.py     # untranslated strings
+./tools/desk_timer_fonts.sh          # regenerated fonts, CJK characters included
+```
+
+LVGL 8's built-in fonts stop at ASCII: Montserrat is converted with Latin-1, which also covers
+Spanish and Portuguese. Chinese and Japanese have their own fonts, limited to the characters in the
+strings, which fall back to Montserrat for Latin letters and digits. The sounds are the mock-up's
+synthesis rewritten in Python: same notes, same envelopes.
+
+## Simulator
+
+`./scripts/simulate-desk-timer.sh [folder] [en|fr|es|pt|zh|ja]` builds `ui.cpp` and LVGL for the
+Mac, plays a typical day and saves one PNG per step. It also produces the screenshots
+(`desk-timer-screenshots.sh`) and the demo video (`desk-timer-video.sh`, whose captions are in
+`tools/desk_timer_sim/video.cpp`). The anti burn-in shift is turned off there so images stay
+stable.
+
+## To check on the board
+
+- smooth drawing during animations (pulse, comet);
+- actual speaker volume and no background hiss.

@@ -9,7 +9,7 @@ work_root="$(cd "$script_dir/.." && pwd)"
 work="$work_root/.context/desk_timer_video"
 final="${1:-$work_root/build/desk_timer/desk-timer-demo-en.mp4}"
 
-command -v ffmpeg >/dev/null || { echo "ffmpeg est requis : brew install ffmpeg" >&2; exit 1; }
+command -v ffmpeg >/dev/null || { echo "ffmpeg is required: brew install ffmpeg" >&2; exit 1; }
 rm -rf "$work"
 mkdir -p "$work" "$(dirname "$final")"
 
@@ -45,4 +45,4 @@ PY
 ffmpeg -loglevel error -y -i "$work/video.mp4" -i "$work/track.wav" \
   -filter_complex "[1:a]apad[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 160k -shortest \
   -movflags +faststart "$final"
-echo "Vidéo : $final"
+echo "Video: $final"

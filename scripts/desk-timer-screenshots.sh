@@ -18,5 +18,5 @@ for lang in fr en es pt zh ja; do
   done
   # Illustration du README : le minuteur sur un bureau, avec le cadran de la langue.
   swift "$work_root/tools/desk_timer_scene.swift" "$out/watch.png" "$out/scene.png" >/dev/null
-  echo "$lang : ${#shots[@]} images et l'illustration dans $out"
+  echo "$lang: ${#shots[@]} images and the illustration in $out"
 done
