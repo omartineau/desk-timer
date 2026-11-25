@@ -1,95 +1,95 @@
 # Desk Timer
 
-Un minuteur de bureau rond, posé à côté de l'écran. Il montre la journée comme un cadran de
-montre, lance seul les pomodoros et les minuteurs de rendez-vous, et rappelle sans bruit de passer
-debout avant le prochain rendez-vous. Une petite app Mac, facultative, lui envoie les rendez-vous du
-calendrier.
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [中文](README.zh.md) · [日本語](README.ja.md)
 
-<img src="docs/desk_timer/scene.png" alt="Le minuteur rond posé sur le bureau, à côté d'un Mac qui affiche l'agenda du jour">
+A round desk timer that sits next to your screen. It shows your day like a watch face, starts
+pomodoros and meeting timers on its own, and silently reminds you to stand up before your next
+meeting. A small, optional Mac app sends it the meetings from your calendar.
 
-Le minuteur est une carte de développement du commerce, sans soudure ni boîtier à fabriquer : la
-**Waveshare ESP32-S3-Touch-AMOLED-1.75C**, un microcontrôleur **ESP32-S3** avec Wi-Fi, un écran
-AMOLED rond et tactile de 1,75 pouce et un haut-parleur. On la flashe en USB et on la pose à côté
-de l'écran, prise USB en haut.
+<img src="docs/desk_timer/en/scene.png" alt="The round timer on a desk, next to a Mac showing today's calendar">
 
-<img src="docs/desk_timer/fr/watch.png" width="280" alt="Cadran : la couronne montre la journée de 8 h à 20 h">
+The timer is an off-the-shelf development board, with nothing to solder and no case to build: the
+**Waveshare ESP32-S3-Touch-AMOLED-1.75C**, an **ESP32-S3** microcontroller with Wi-Fi, a 1.75-inch
+round AMOLED touch screen and a speaker. You flash it over USB and stand it next to your screen,
+USB port on top.
 
-La couronne couvre la journée de 8 h à 20 h, placée comme sur un cadran de 12 heures : les
-rendez-vous en jaune, les créneaux focus en violet, le temps écoulé hachuré. L'heure est au centre,
-le prochain événement juste dessous ; les points rouges marquent les rappels pour passer debout.
+<img src="docs/desk_timer/en/watch.png" width="280" alt="Watch face: the ring shows the day from 8 am to 8 pm">
 
-Le projet contient deux applications :
+The ring covers the day from 8 am to 8 pm, laid out like a 12-hour watch face: meetings in yellow,
+focus slots in purple, elapsed time hatched. The time is in the middle with the next event just
+below; the red dots mark the stand-up reminders.
 
-- **le firmware du minuteur**, pour la carte Waveshare ESP32-S3-Touch-AMOLED-1.75C ;
-- **Desk Timer pour Mac**, une app de barre des menus qui lit le calendrier et l'envoie, chiffré,
-  au minuteur.
+The project has two parts:
 
-Pour le monter chez soi : [installation pas à pas](#installation).
+- **the timer firmware**, for the Waveshare ESP32-S3-Touch-AMOLED-1.75C board;
+- **Desk Timer for Mac**, a menu bar app that reads your calendar and sends it, encrypted, to the
+  timer.
 
-## Une journée avec le minuteur
+To build your own: [step-by-step installation](#installation).
+
+## A day with the timer
 
 | | | |
 | --- | --- | --- |
-| <img src="docs/desk_timer/fr/checkin.png" width="220"> | <img src="docs/desk_timer/fr/day.png" width="220"> | <img src="docs/desk_timer/fr/pomodoro.png" width="220"> |
-| **Le matin.** À 9 h, il demande si vous êtes là. *Pas aujourd'hui* coupe les rappels du jour. | **Ma journée.** Toucher une demi-heure la fait passer de libre à réunion, puis à focus. | **Créneau focus.** Un pomodoro 25 + 5 démarre seul et remplit le créneau. |
-| <img src="docs/desk_timer/fr/meeting.png" width="220"> | <img src="docs/desk_timer/fr/stand.png" width="220"> | <img src="docs/desk_timer/fr/stand_timer.png" width="220"> |
-| **Rendez-vous.** Un minuteur jaune tourne pendant tout le rendez-vous. | **Passer debout.** Quelques minutes avant un rendez-vous, le bord de l'écran pulse. Sans son. | **Pendant un minuteur**, seul le bord pulse ; toucher l'écran pour répondre. |
-| <img src="docs/desk_timer/fr/picker.png" width="220"> | <img src="docs/desk_timer/fr/prompt.png" width="220"> | <img src="docs/desk_timer/fr/done.png" width="220"> |
-| **Choisir un minuteur.** Les flèches changent de préréglage ; glisser autour du cadran règle n'importe quelle durée. | **À l'heure pile**, il propose un pomodoro si rien ne tourne. | **Terminé.** Un son doux, le message cinq secondes, puis le cadran. |
+| <img src="docs/desk_timer/en/checkin.png" width="220"> | <img src="docs/desk_timer/en/day.png" width="220"> | <img src="docs/desk_timer/en/pomodoro.png" width="220"> |
+| **Morning.** At 9 am it asks whether you are in. *Not today* turns off the day's reminders. | **My day.** Tapping a half hour cycles it from free to meeting to focus. | **Focus slot.** A 25 + 5 pomodoro starts on its own and fills the slot. |
+| <img src="docs/desk_timer/en/meeting.png" width="220"> | <img src="docs/desk_timer/en/stand.png" width="220"> | <img src="docs/desk_timer/en/stand_timer.png" width="220"> |
+| **Meeting.** A yellow timer runs for the whole meeting. | **Stand up.** A few minutes before a meeting, the edge of the screen pulses. No sound. | **During a timer**, only the edge pulses; tap the screen to answer. |
+| <img src="docs/desk_timer/en/picker.png" width="220"> | <img src="docs/desk_timer/en/prompt.png" width="220"> | <img src="docs/desk_timer/en/done.png" width="220"> |
+| **Pick a timer.** The arrows switch presets; dragging around the dial sets any duration. | **On the hour**, it offers a pomodoro if nothing is running. | **Done.** A soft chime, the message for five seconds, then the watch face. |
 
-Les sons sont doux et n'accompagnent que les minuteurs ; le rappel pour passer debout reste muet.
-Le soir, la journée finie (20 h par défaut), l'écran passe en veille : l'heure en gris sous un
-croissant de lune, la luminosité baissée, et ce qui restait ouvert se referme. Un toucher rallume le
-cadran deux minutes ; le matin (7 h par défaut), il revient seul. Tout le dessin se décale de deux
-pixels toutes les cinq minutes pour ménager l'écran AMOLED.
+Sounds are soft and only come with timers; the stand-up reminder stays silent. In the evening, once
+the day is over (8 pm by default), the screen goes to sleep: the time in grey under a crescent
+moon, lower brightness, and anything left open closes. A tap wakes the watch face for two minutes;
+in the morning (7 am by default) it comes back on its own. The whole drawing shifts by two pixels
+every five minutes to protect the AMOLED screen.
 
-## L'app Mac, facultative
+## The Mac app, optional
 
-Sans elle, il faut marquer chaque matin ses rendez-vous à la main sur le minuteur. Avec elle, il
-n'y a plus rien à saisir : l'app lit l'agenda du Mac et place automatiquement les rendez-vous du
-jour sur la couronne. Chaque rendez-vous lance alors son minuteur jaune à l'heure exacte, deux
-rendez-vous qui se suivent restent distincts, et le rappel pour passer debout se cale sur le vrai
-calendrier. L'app renvoie l'agenda dès qu'un rendez-vous est ajouté, déplacé ou annulé.
+Without it, you mark your meetings on the timer by hand every morning. With it, there is nothing to
+enter: the app reads your Mac's calendar and places the day's meetings on the ring automatically.
+Each meeting then starts its yellow timer at the exact time, back-to-back meetings stay separate,
+and the stand-up reminder follows your real calendar. The app sends the calendar again as soon as a
+meeting is added, moved or cancelled.
 
-| | Sans l'app Mac | Avec l'app Mac |
+| | Without the Mac app | With the Mac app |
 | --- | --- | --- |
-| Rendez-vous sur la couronne | marqués à la main chaque matin dans **Ma journée** | lus dans vos agendas, mis à jour à chaque changement |
-| Minuteur jaune et rappel debout avant un rendez-vous | oui, d'après les créneaux saisis | oui, à l'heure exacte du calendrier |
-| Pomodoro, créneaux focus, bonjour du matin, sons | oui | oui |
-| Ce qu'il faut | le Wi-Fi, pour l'heure | le Wi-Fi, et un Mac sur le même réseau |
+| Meetings on the ring | marked by hand every morning in **My day** | read from your calendars, updated on every change |
+| Yellow timer and stand-up reminder before a meeting | yes, from the slots you entered | yes, at the exact calendar time |
+| Pomodoro, focus slots, morning check-in, sounds | yes | yes |
+| What you need | Wi-Fi, for the time | Wi-Fi, and a Mac on the same network |
 
-L'app lit l'app Calendrier de macOS : tout agenda qui y est synchronisé compte, y compris plusieurs
-agendas Google ou Exchange.
+The app reads macOS's Calendar app: every calendar synced there counts, including several Google
+or Exchange calendars.
 
 ## Installation
 
-Les étapes 1 à 5 suffisent pour un minuteur autonome ; l'étape 6 ajoute l'app Mac. La première
-fois, l'essentiel du temps passe à télécharger les outils de compilation.
+Steps 1 to 5 are enough for a standalone timer; step 6 adds the Mac app. The first time, most of
+the wait is downloading the build tools.
 
-### Ce qu'il faut
+### What you need
 
 | | |
 | --- | --- |
-| La carte | **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, vendue par Waveshare et ses revendeurs. Microcontrôleur ESP32-S3 avec Wi-Fi, écran AMOLED rond 466 × 466 tactile, haut-parleur, 32 Mo de flash, 8 Mo de PSRAM ([dépôt du fabricant](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C)). Bien prendre la version **1.75C**. |
-| Un câble USB-C | qui transporte les données, pas un câble de charge seule. Il sert au flash, puis à l'alimentation. |
-| Un chargeur USB | n'importe lequel, pour alimenter la carte sur le bureau. Un port du Mac convient aussi. |
-| Un Mac | macOS 14 ou plus récent, Apple Silicon ou Intel, pour compiler et flasher. Les scripts n'ont pas été essayés sous Linux. |
-| Un Wi-Fi 2,4 GHz | l'ESP32-S3 ne capte pas le 5 GHz. Les réseaux d'entreprise avec identifiant personnel (WPA2-Entreprise) ou page de connexion ne conviennent pas. |
-| De la place sur le disque | environ 8 Go pour les outils de compilation de l'ESP32, téléchargés une seule fois. |
+| The board | **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, sold by Waveshare and its resellers. ESP32-S3 microcontroller with Wi-Fi, 466 × 466 round AMOLED touch screen, speaker, 32 MB flash, 8 MB PSRAM ([manufacturer's repository](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C)). Make sure you get the **1.75C** version. |
+| A USB-C cable | one that carries data, not a charge-only cable. It is used to flash the board, then to power it. |
+| A USB charger | any one, to power the board on your desk. A port on your Mac works too. |
+| A Mac | macOS 14 or later, Apple Silicon or Intel, to build and flash. The scripts have not been tried on Linux. |
+| 2.4 GHz Wi-Fi | the ESP32-S3 cannot see 5 GHz networks. Enterprise networks with personal logins (WPA2-Enterprise) or a sign-in page will not work. |
+| Disk space | about 8 GB for the ESP32 build tools, downloaded once. |
 
-### 1. Préparer le Mac
+### 1. Prepare the Mac
 
-Installer les outils en ligne de commande d'Apple (Git, Python, Swift), puis
-[Homebrew](https://brew.sh) s'il n'y est pas déjà, et `arduino-cli` :
+Install Apple's command line tools (Git, Python, Swift), then [Homebrew](https://brew.sh) if you
+do not have it yet, and `arduino-cli`:
 
 ```sh
 xcode-select --install
 brew install arduino-cli
 ```
 
-Récupérer le code et préparer la compilation. `bootstrap.sh` télécharge le support ESP32
-d'Arduino, les bibliothèques de Waveshare et WiFiManager, à des versions fixées ; il ne touche à rien
-en dehors du dossier du projet.
+Get the code and prepare the build. `bootstrap.sh` downloads Arduino's ESP32 support, Waveshare's
+libraries and WiFiManager, at pinned versions; it touches nothing outside the project folder.
 
 ```sh
 git clone https://github.com/omartineau/desk-timer.git
@@ -97,184 +97,185 @@ cd desk-timer
 ./scripts/bootstrap.sh
 ```
 
-### 2. Régler le fuseau horaire (hors de France)
+### 2. Set the time zone
 
-La carte est réglée sur l'heure de Paris, et ce réglage ne se change pas encore depuis sa page web.
-Ailleurs, modifier `tz` dans [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h)
-avant de flasher, au format POSIX. Pour corriger plus tard, modifier la même ligne et reflasher.
+The board is set to Paris time, and this cannot be changed from its web page yet. Anywhere else,
+edit `tz` in [`firmware/desk_timer/config.h`](firmware/desk_timer/config.h) before flashing, in
+POSIX format. To fix it later, edit the same line and flash again.
 
-| Lieu | Valeur de `tz` |
+| Place | `tz` value |
 | --- | --- |
-| Paris, Bruxelles, Genève (par défaut) | `CET-1CEST,M3.5.0,M10.5.0/3` |
-| Londres, Lisbonne | `GMT0BST,M3.5.0/1,M10.5.0` |
-| Montréal, New York | `EST5EDT,M3.2.0,M11.1.0` |
+| Paris, Brussels, Geneva (default) | `CET-1CEST,M3.5.0,M10.5.0/3` |
+| London, Lisbon | `GMT0BST,M3.5.0/1,M10.5.0` |
+| Montreal, New York | `EST5EDT,M3.2.0,M11.1.0` |
 | Los Angeles | `PST8PDT,M3.2.0,M11.1.0` |
 | Tokyo | `JST-9` |
 | Shanghai | `CST-8` |
 
-### 3. Flasher la carte
+### 3. Flash the board
 
-Brancher la carte au Mac en USB-C, puis :
+Plug the board into the Mac with the USB-C cable, then:
 
 ```sh
 ./scripts/flash-desk-timer.sh
 ```
 
-Le script trouve la carte seul quand une seule est branchée ; sinon, lui donner le port, visible
-avec `ls /dev/cu.usbmodem*`. La première compilation prend quelques minutes. Le script se termine
-par « Minuteur flashé sur … » et la carte redémarre.
+The script finds the board on its own when only one is plugged in; otherwise, give it the port,
+listed by `ls /dev/cu.usbmodem*`. The first build takes a few minutes. The script ends with
+“Minuteur flashé sur …” and the board restarts.
 
-### 4. Connecter la carte au Wi-Fi
+### 4. Connect the board to Wi-Fi
 
-<img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Écran de configuration du Wi-Fi">
+<img src="docs/desk_timer/fr/wifi.png" width="200" align="right" alt="Wi-Fi setup screen, in French on first start">
 
-1. La carte affiche **Wi-Fi à configurer** et le nom d'un réseau, `Minuteur-XXXX`.
-2. Sur le téléphone, rejoindre ce réseau ; il n'a pas de mot de passe.
-3. La page de configuration s'ouvre seule (sinon, ouvrir `http://192.168.4.1` dans le
-   navigateur). Toucher **Configure WiFi**, choisir le réseau du bureau, saisir son mot de passe,
-   puis **Save**.
-4. La carte affiche **Connexion au Wi-Fi**, puis **Mise à l'heure**, puis le cadran.
+On first start the board speaks French; you will switch it to English in step 5.
 
-La carte retient ce réseau. Si un jour il ne répond plus pendant 20 secondes au démarrage, elle
-rouvre d'elle-même le réseau `Minuteur-XXXX` pour en choisir un autre.
+1. The board shows **Wi-Fi à configurer** (“set up Wi-Fi”) and a network name, `Minuteur-XXXX`.
+2. On your phone, join that network; it has no password.
+3. The setup page opens on its own (otherwise, open `http://192.168.4.1` in the browser). Tap
+   **Configure WiFi**, pick your network, enter its password, then **Save**.
+4. The board shows **Connexion au Wi-Fi** (“connecting”), then **Mise à l'heure** (“setting the
+   time”), then the watch face.
 
-### 5. Poser et régler le minuteur
+The board remembers this network. If one day it does not answer within 20 seconds at startup, the
+board opens the `Minuteur-XXXX` network again so you can pick another one.
 
-La poser **prise USB en haut**, l'affichage est tourné pour cela, et la brancher sur un chargeur
-USB. Elle n'a pas d'horloge sur pile : à chaque démarrage, elle reprend l'heure par le Wi-Fi.
+### 5. Place and set up the timer
 
-Depuis un ordinateur ou un téléphone sur le même Wi-Fi, ouvrir **http://minuteur.local/**. Cette
-page règle la langue, le prénom du bonjour, son heure, les fenêtres du rappel debout, les durées du
-pomodoro, les couleurs, l'heure en chiffres ou à aiguille, la luminosité de jour et de nuit, les
-sons et le volume. Six langues : français, anglais, espagnol, portugais, chinois et japonais.
+Stand it **USB port on top**, as the display is rotated for that, and plug it into a USB charger.
+It has no battery-backed clock: at every start it gets the time again over Wi-Fi.
 
-Le nom de la carte suit sa langue : `minuteur.local` en français, `temporizador.local` en espagnol
-et en portugais, `desktimer.local` dans les autres langues.
+From a computer or phone on the same Wi-Fi, open **http://minuteur.local/**. The first setting on
+that page is the language: choose **English** and save. This page also sets the name in the
+morning greeting and its time, the stand-up reminder windows, pomodoro durations, colours, digital
+time or watch hand, day and night brightness, sounds and volume. Six languages: English, French,
+Spanish, Portuguese, Chinese and Japanese.
 
-Le lendemain matin, à 9 h, le minuteur demande si vous êtes là : c'est le début de sa journée.
+The board's network name follows its language: `desktimer.local` in English, Chinese and Japanese,
+`minuteur.local` in French, `temporizador.local` in Spanish and Portuguese. Once switched to
+English, the page is at **http://desktimer.local/**.
 
-### 6. Installer l'app Mac (facultatif)
+The next morning at 9 am, the timer asks whether you are in: that starts its day.
 
-Construire l'app sur le Mac qui a vos agendas :
+### 6. Install the Mac app (optional)
+
+Build the app on the Mac that has your calendars:
 
 ```sh
 ./scripts/build-mac-app.sh          # build/desk_timer_mac/DeskTimer-1.0.dmg
 ```
 
-Sans certificat Apple Developer ID, l'app est signée pour ce Mac seulement, ce qui suffit pour son
-propre usage. Pour la donner à d'autres, voir
-[`apps/desk_timer_mac/README.md`](apps/desk_timer_mac/README.md).
+Without an Apple Developer ID certificate, the app is signed for this Mac only, which is enough for
+your own use. To hand it to others, see [`apps/desk_timer_mac/README.md`](apps/desk_timer_mac/README.md).
 
-1. Ouvrir l'image disque, glisser **Desk Timer** dans Applications, l'ouvrir. Une icône ronde
-   apparaît dans la barre des menus ; l'app n'a pas d'icône dans le Dock.
-2. macOS demande l'accès au calendrier, puis au réseau local : accepter les deux.
-3. Dans le menu de l'icône, ouvrir **Réglages…**. Le minuteur y apparaît s'il est sur le même
-   Wi-Fi. Cliquer sur **Appairer** en face de lui.
+1. Open the disk image, drag **Desk Timer** to Applications and open it. A round icon appears in
+   the menu bar; the app has no Dock icon.
+2. macOS asks for access to your calendar, then to the local network: allow both.
+3. From the icon's menu, open **Settings…**. The timer shows up there if it is on the same Wi-Fi.
+   Click **Pair** next to it.
 
-   <img src="docs/desk_timer/fr/pair.png" width="200" align="right" alt="Écran d'appairage du minuteur">
+   <img src="docs/desk_timer/en/pair.png" width="200" align="right" alt="Pairing screen on the timer">
 
-4. Le Mac et la carte affichent chacun un code à 6 chiffres. S'ils sont identiques, toucher
-   **Appairer** sur la carte. Le Mac confirme : « Vos rendez-vous s'affichent maintenant sur le
-   minuteur ».
-5. Toujours dans les réglages, cocher les agendas qui comptent (anniversaires et jours fériés sont
-   décochés d'office) et **Ouvrir au démarrage**.
+4. The Mac and the board each show a 6-digit code. If they match, tap **Pair** on the board. The
+   Mac confirms: “Paired. Your meetings now appear on the timer.”
+5. Still in the settings, tick the calendars that count (birthdays and holidays are unticked by
+   default) and **Open at login**.
 
-Le menu de l'icône indique ensuite « Synchronisé à … ». L'app suit la langue du Mac, parmi les six
-langues du minuteur.
+The icon's menu then shows “Synced at …”. The app follows the Mac's language, among the timer's
+six languages.
 
-## Mettre à jour
+## Updating
 
 ```sh
 git pull
-./scripts/bootstrap.sh               # ne réinstalle rien si les versions n'ont pas changé
+./scripts/bootstrap.sh               # reinstalls nothing if the versions have not changed
 ./scripts/flash-desk-timer.sh
-./scripts/build-mac-app.sh           # si l'app Mac est installée
+./scripts/build-mac-app.sh           # if you use the Mac app
 ```
 
-Le flash ne réécrit que le programme : le Wi-Fi, les réglages et l'appairage restent sur la carte.
-Pour l'app, remplacer l'ancienne dans Applications par la nouvelle. Mettre à jour la carte et l'app
-ensemble : une app plus ancienne que la carte, ou l'inverse, fonctionne, mais fusionne les
-rendez-vous qui se suivent.
+Flashing only rewrites the program: Wi-Fi, settings and pairing stay on the board. For the app,
+replace the old one in Applications with the new one. Update the board and the app together: an
+app older than the board, or the other way round, still works but merges back-to-back meetings.
 
-## En cas de problème
+## Troubleshooting
 
-| Ce qu'on voit | Ce qu'il faut faire |
+| What you see | What to do |
 | --- | --- |
-| Le flash répond « Port ambigu ou absent » | Essayer un autre câble : beaucoup ne font que charger. Avec plusieurs cartes branchées, donner le port : `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
-| Le réseau du bureau n'apparaît pas dans la liste | La carte ne voit que le 2,4 GHz. Sur une box qui mélange les deux bandes sous un même nom, le réseau apparaît quand même. |
-| La carte reste sur **Mise à l'heure** | Le réseau bloque l'heure par Internet (NTP). Essayer un autre réseau, par exemple le partage de connexion du téléphone. |
-| L'heure est décalée d'une ou plusieurs heures | Le fuseau horaire n'est pas le bon : voir l'étape 2, puis reflasher. |
-| `minuteur.local` ne s'ouvre pas | Vérifier la langue de la carte, le nom en dépend. Sinon, ouvrir l'adresse IP de la carte, visible dans la liste des appareils de la box. |
-| L'app indique « Aucun minuteur sur ce réseau » | Le Mac et la carte doivent être sur le même Wi-Fi ; les réseaux invités isolent souvent les appareils. Vérifier aussi que Desk Timer est autorisé dans Réglages Système → Confidentialité et sécurité → Réseau local. |
-| L'app demande « Appairez à nouveau le minuteur » | La carte a oublié ce Mac (bouton « Oublier ce Mac » de sa page web). Refaire l'appairage de l'étape 6. |
-| L'app indique « L'heure du minuteur et celle du Mac ne concordent pas » | Le fuseau de la carte n'est pas celui du Mac : voir l'étape 2. |
-| Un rendez-vous n'apparaît pas | Vérifier que son agenda est coché dans l'app. Ne comptent pas les journées entières, les rendez-vous marqués *disponible*, les invitations refusées, ni ce qui sort de 8 h à 20 h. |
+| Flashing says “Port ambigu ou absent” (no or several ports) | Try another cable: many only charge. With several boards plugged in, give the port: `./scripts/flash-desk-timer.sh /dev/cu.usbmodem…`. |
+| Your network is not in the list | The board only sees 2.4 GHz. On a router that shares one name across both bands, the network still shows up. |
+| The board stays on **Mise à l'heure** / **Setting the time** | The network blocks internet time (NTP). Try another network, for example your phone's hotspot. |
+| The time is off by one or more hours | The time zone is wrong: see step 2, then flash again. |
+| `desktimer.local` does not open | Check the board's language, the name depends on it. Otherwise, open the board's IP address, listed among the devices on your router. |
+| The app says “No timer found on this network” | The Mac and the board must be on the same Wi-Fi; guest networks often isolate devices. Also check that Desk Timer is allowed in System Settings → Privacy & Security → Local Network. |
+| The app asks you to “Pair the timer again” | The board forgot this Mac (**Forget this Mac** button on its web page). Pair again as in step 6. |
+| The app says “The timer's clock and this Mac's clock disagree.” | The board's time zone is not the Mac's: see step 2. |
+| A meeting does not show up | Check that its calendar is ticked in the app. All-day events, events marked *free*, declined invitations and anything outside 8 am to 8 pm do not count. |
 
-## Sécurité
+## Security
 
-| Mesure | Effet |
+| Measure | Effect |
 | --- | --- |
-| Appairage par échange de clés X25519, code à 6 chiffres confirmé sur la carte | aucun secret ne circule ; un tiers sur le réseau ne peut pas s'intercaler |
-| Clé rangée dans le trousseau du Mac et dans la mémoire de la carte | une clé par minuteur, jamais exportée |
-| Envois chiffrés et signés en AES-256-GCM, horodatés | la carte rejette un envoi forgé, modifié ou rejoué |
-| C'est l'app qui envoie, la carte qui reçoit | rien n'écoute sur le Mac |
-| Données minimales | l'heure de début et de fin des rendez-vous du jour ; ni titre, ni nom, ni participant |
-| Bac à sable macOS, runtime durci, signature Developer ID | l'app ne peut que lire le calendrier et ouvrir des connexions sortantes |
+| Pairing by X25519 key exchange, 6-digit code confirmed on the board | no secret travels over the network; nobody on it can step in between |
+| Key stored in the Mac's keychain and in the board's memory | one key per timer, never exported |
+| Updates encrypted and authenticated with AES-256-GCM, timestamped | the board rejects a forged, modified or replayed update |
+| The app sends, the board receives | nothing listens on the Mac |
+| Minimal data | start and end times of the day's meetings; no titles, names or attendees |
+| macOS sandbox, hardened runtime, Developer ID signature | the app can only read the calendar and open outgoing connections |
 
-Seuls comptent les rendez-vous qui occupent l'agenda : pas les journées entières, ni ceux marqués
-*disponible*, ni les invitations refusées.
+Only meetings that make you busy count: not all-day events, events marked *free*, or declined
+invitations.
 
-Limites connues : la page de réglages de la carte reste ouverte à qui est sur le même Wi-Fi, y
-compris le bouton « Oublier ce Mac », et elle circule en clair.
+Known limits: the board's settings page is open to anyone on the same Wi-Fi, including the
+**Forget this Mac** button, and it travels unencrypted.
 
-## Boutons
+## Buttons
 
-Le bouton **Key1** fait toujours l'action évidente de l'écran affiché :
+The **Key1** button always does the obvious action of the current screen:
 
-| Écran | Key1 |
+| Screen | Key1 |
 | --- | --- |
-| Cadran | ouvre le choix du minuteur |
-| Choix du minuteur | lance le minuteur affiché |
-| Minuteur en cours | ouvre ou ferme son menu (pause, phase suivante, arrêter) |
-| Bonjour du matin | répond oui |
-| Ma journée | valide la journée |
-| Proposition de minuteur | la lance |
-| Rappel debout | le marque fait, même par-dessus un minuteur |
-| Appairage | confirme l'appairage |
-| Veille de nuit | rallume le cadran |
+| Watch face | opens the timer picker |
+| Timer picker | starts the timer shown |
+| Running timer | opens or closes its menu (pause, next phase, stop) |
+| Morning check-in | answers yes |
+| My day | confirms the day |
+| Timer offer | starts it |
+| Stand-up reminder | marks it done, even over a timer |
+| Pairing | confirms pairing |
+| Night sleep | wakes the watch face |
 
-Key2 n'est pas utilisé : il est relié à la gestion d'alimentation, et un appui long éteint la
-carte. Sur le cadran, le **lever de soleil** ouvre *Ma journée* et le **petit minuteur** ouvre le
-choix du minuteur.
+Key2 is not used: it is wired to power management, and a long press turns the board off. On the
+watch face, the **sunrise** opens *My day* and the **small timer** opens the timer picker.
 
-## Pour les développeurs
+## For developers
 
-### Organisation du dépôt
+The technical documentation of each part is in French.
 
-| Dossier | Contenu |
+### Repository layout
+
+| Folder | Contents |
 | --- | --- |
-| [`firmware/desk_timer/`](firmware/desk_timer/README.md) | firmware Arduino-ESP32 et LVGL 8 : écran, journée, minuteurs, réseau, appairage, traductions, polices |
-| [`apps/desk_timer_mac/`](apps/desk_timer_mac/README.md) | app Mac en SwiftUI |
-| [`prototypes/desk_timer/`](prototypes/desk_timer/README.md) | maquette HTML de l'écran, qui a servi à choisir l'interface |
-| `tools/` | sons, polices, contrôle des traductions, simulateur de l'écran |
-| `scripts/` | installation des outils, compilation, flash, copies d'écran, vidéo, app Mac |
-| `docs/desk_timer/` | copies d'écran dans les six langues, illustration du README |
+| [`firmware/desk_timer/`](firmware/desk_timer/README.md) | Arduino-ESP32 and LVGL 8 firmware: display, day, timers, network, pairing, translations, fonts |
+| [`apps/desk_timer_mac/`](apps/desk_timer_mac/README.md) | SwiftUI Mac app |
+| [`prototypes/desk_timer/`](prototypes/desk_timer/README.md) | HTML mock-up of the screen, used to design the interface |
+| `tools/` | sounds, fonts, translation check, screen simulator, README illustration |
+| `scripts/` | tool setup, build, flash, screenshots, video, Mac app |
+| `docs/desk_timer/` | screenshots and README illustration in the six languages |
 
-### Travailler sans la carte
+### Working without the board
 
 ```sh
-./scripts/simulate-desk-timer.sh                 # une journée type, une image par étape
-./scripts/desk-timer-screenshots.sh              # copies d'écran de docs/, six langues
-./scripts/desk-timer-video.sh                    # vidéo de démonstration en anglais, 1920 × 1080
-python3 tools/desk_timer_i18n.py                 # textes sans traduction
-swift tools/desk_timer_scene.swift docs/desk_timer/fr/watch.png docs/desk_timer/scene.png   # illustration
+./scripts/simulate-desk-timer.sh                 # a typical day, one image per step
+./scripts/desk-timer-screenshots.sh              # screenshots and illustrations in docs/, six languages
+./scripts/desk-timer-video.sh                    # demo video in English, 1920 × 1080
+python3 tools/desk_timer_i18n.py                 # untranslated strings
 ```
 
-Le simulateur compile le code d'écran du firmware et LVGL pour le Mac, avec les mêmes polices, et
-enregistre ce que la carte afficherait.
+The simulator builds the firmware's screen code and LVGL for the Mac, with the same fonts, and
+saves what the board would display.
 
-## Licence
+## License
 
-Le code de ce dépôt est sous licence [MIT](LICENSE). Il reprend quelques éléments sous leur propre
-licence (pilote audio, polices, configuration LVGL) : voir [`THIRD_PARTY.md`](THIRD_PARTY.md) et le
-dossier [`LICENSES/`](LICENSES/).
+The code in this repository is under the [MIT](LICENSE) license. It includes a few components under
+their own licenses (audio driver, fonts, LVGL configuration): see [`THIRD_PARTY.md`](THIRD_PARTY.md)
+and the [`LICENSES/`](LICENSES/) folder.

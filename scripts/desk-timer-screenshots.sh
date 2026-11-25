@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Produit les copies d'écran de la documentation du minuteur dans les six langues de l'écran,
-# depuis le simulateur. Vignettes de 320 px dans docs/desk_timer/<langue>/.
+# depuis le simulateur. Vignettes de 320 px et illustration du README dans docs/desk_timer/<langue>/.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,5 +16,7 @@ for lang in fr en es pt zh ja; do
   for shot in "${shots[@]}"; do
     sips -Z 320 "$raw/$shot.png" --out "$out/$shot.png" >/dev/null
   done
-  echo "$lang : ${#shots[@]} images dans $out"
+  # Illustration du README : le minuteur sur un bureau, avec le cadran de la langue.
+  swift "$work_root/tools/desk_timer_scene.swift" "$out/watch.png" "$out/scene.png" >/dev/null
+  echo "$lang : ${#shots[@]} images et l'illustration dans $out"
 done

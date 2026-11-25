@@ -1,6 +1,7 @@
 // Dessine l'illustration du README : le minuteur posé sur un bureau, à côté d'un Mac qui affiche
 // l'agenda du jour. L'écran du minuteur est une vraie copie d'écran du simulateur.
-//   swift tools/desk_timer_scene.swift docs/desk_timer/fr/watch.png docs/desk_timer/scene.png
+//   swift tools/desk_timer_scene.swift docs/desk_timer/en/watch.png docs/desk_timer/en/scene.png
+// Appelé pour chaque langue par scripts/desk-timer-screenshots.sh.
 import AppKit
 
 let args = CommandLine.arguments

@@ -1,7 +1,7 @@
 # Firmware du minuteur — AMOLED 1.75C
 
 Fiche technique du firmware. Le fonctionnement et l'installation sont décrits dans le
-[README du dépôt](../../README.md).
+[README du dépôt](../../README.fr.md).
 
 Arduino-ESP32 3.3.11 et LVGL 8.4, pour la Waveshare ESP32-S3-Touch-AMOLED-1.75C. Un seul objet
 LVGL plein écran est redessiné à la demande : chaque écran est une fonction qui trace arcs,
