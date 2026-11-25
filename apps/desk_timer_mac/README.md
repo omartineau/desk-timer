@@ -1,7 +1,8 @@
 # Desk Timer pour Mac
 
-App de barre des menus qui envoie au minuteur les demi-heures occupées du jour, lues dans l'app
-Calendrier (donc dans tous les agendas Google synchronisés).
+App de barre des menus qui envoie au minuteur les rendez-vous du jour, lus dans l'app Calendrier
+(donc dans tous les agendas Google synchronisés). Le minuteur les place seul sur sa couronne et
+lance le minuteur de chaque rendez-vous à l'heure exacte, sans rien saisir à la main.
 Interface en français, anglais, espagnol, portugais, chinois et japonais, selon la
 langue du Mac.
 
@@ -20,10 +21,10 @@ Mac et sur la carte, puis toucher **Appairer** sur la carte. Cocher **Ouvrir au 
 | Clé dans le trousseau du Mac et dans la NVS de la carte | une clé par minuteur, jamais exportée |
 | Envois chiffrés et signés en AES-256-GCM, horodatés | la carte rejette un envoi forgé, modifié ou rejoué |
 | L'app envoie, la carte reçoit | rien n'écoute sur le Mac |
-| Données minimales | 24 lettres (occupé ou libre) et un nombre ; ni titre, ni nom, ni participant |
+| Données minimales | 24 lettres (occupé ou libre), l'heure de début et de fin de chaque rendez-vous, un nombre ; ni titre, ni nom, ni participant |
 | Bac à sable, runtime durci, signature Developer ID | l'app ne peut que lire le calendrier et ouvrir des connexions sortantes |
 
-Limites connues : la page de réglages de la carte (`minuteur.local`) reste ouverte à qui est sur le
+Limites connues : la page de réglages de la carte (`minuteur.local` en français) reste ouverte à qui est sur le
 même réseau, y compris le bouton « Oublier ce Mac ». Le trafic n'est pas en HTTPS ; il n'en a pas
 besoin pour l'agenda, chiffré de bout en bout, mais la page de réglages circule en clair.
 

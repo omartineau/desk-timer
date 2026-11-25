@@ -11,7 +11,7 @@
 "No answer from the timer. Try again." = "タイマーから応答がありません。もう一度お試しください。";
 "No timer found on this network. Check that it is on the same Wi-Fi as this Mac." = "このネットワークにタイマーが見つかりません。この Mac と同じ Wi-Fi に接続されているか確認してください。";
 "Not paired yet" = "まだペアリングされていません";
-"Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "送信するのは 8 時から 20 時までの予定が入った 30 分枠だけで、タイマーとだけ共有する鍵で暗号化されます。タイトル、名前、参加者は送りません。この Mac でネットワークを待ち受けるものはありません。";
+"Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "送信するのは 8 時から 20 時までの予定の開始時刻と終了時刻だけで、タイマーとだけ共有する鍵で暗号化されます。タイトル、名前、参加者は送りません。この Mac でネットワークを待ち受けるものはありません。";
 "Open System Settings" = "システム設定を開く";
 "Open at login" = "ログイン時に開く";
 "Pair" = "ペアリング";

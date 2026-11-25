@@ -12,7 +12,9 @@ void uiUpdate();
 void uiTouch(bool down, float x, float y);
 void uiButton();
 void uiSetNet(NetState state, const char *portalName);
-void uiApplyAgenda(const char *slots, int events);
+// Agenda reçu de l'app Mac : 24 lettres (« m » occupé, « . » libre) et, si l'app les envoie, les
+// rendez-vous exacts sous la forme « 660-720,720-780 » (minutes depuis minuit).
+void uiApplyAgenda(const char *slots, int events, const char *meetings = nullptr);
 // Indique s'il faut rafraîchir vite (animation en cours) : la boucle principale ralentit sinon.
 bool uiAnimating();
 // Écran d'appairage avec l'app Mac : le code à comparer, puis « Oui » ou « Non ».

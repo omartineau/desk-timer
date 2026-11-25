@@ -90,7 +90,7 @@ struct SettingsView: View {
             Section {
                 Toggle(String(localized: "Open at login"), isOn: $model.openAtLogin)
             } footer: {
-                Text(String(localized: "Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network."))
+                Text(String(localized: "Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network."))
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

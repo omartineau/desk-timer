@@ -7,6 +7,8 @@
 #include "ui.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -97,11 +99,20 @@ struct Preset {
 enum class Screen : uint8_t { Idle, Checkin, Plan, Picker, Running, Prompt, Done, Away, Night };
 enum class Presence : uint8_t { Unknown, Here, Away };
 
+// Rendez-vous exact envoyé par l'app Mac, en minutes depuis minuit. Les demi-heures de la
+// couronne ne suffisent pas : deux rendez-vous qui se suivent y forment un seul bloc.
+struct Meeting {
+  uint16_t start, end;
+};
+constexpr int kMaxMeetings = 24;
+
 struct Day {
   int key = 0;
   Presence presence = Presence::Unknown;
   bool checkinAsked = false;
   Slot slots[kSlots];
+  Meeting meetings[kMaxMeetings];
+  uint8_t meetingCount = 0;  // 0 : journée saisie à la main, les blocs de la couronne font foi
   bool standDone[2] = {false, false};
 } day;
 
@@ -154,6 +165,47 @@ bool hasSlot(int m) { return m >= kDayStart && m < kDayStart + kSlots * 30; }
 Slot slotAt(int m) { return hasSlot(m) ? day.slots[(m - kDayStart) / 30] : Slot::Free; }
 bool isSlot(int m, Slot v) { return hasSlot(m) && slotAt(m) == v; }
 
+// Rendez-vous connu de l'app Mac qui couvre une partie de la demi-heure commençant en `slot`.
+bool listedInSlot(int slot) {
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start < slot + 30 && day.meetings[i].end > slot) return true;
+  return false;
+}
+
+// Un rendez-vous commence-t-il à la minute `m` ? D'abord ceux de l'app Mac, à la minute près ;
+// puis les blocs jaunes saisis à la main dans « Ma journée », à la demi-heure. Un créneau repassé
+// en libre ou en focus à la main n'en lance plus.
+bool meetingStartsAt(int m) {
+  if (!isSlot(m, Slot::Meeting)) return false;
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start == m) return true;
+  return m % 30 == 0 && !isSlot(m - 30, Slot::Meeting) && !listedInSlot(m);
+}
+
+// Fin du rendez-vous qui commence en `from` : celle donnée par l'app Mac, sinon la fin du bloc.
+int meetingEnd(int from) {
+  for (int i = 0; i < day.meetingCount; i++)
+    if (day.meetings[i].start == from) return day.meetings[i].end;
+  int end = (from / 30) * 30 + 30;
+  while (isSlot(end, Slot::Meeting)) end += 30;
+  return end;
+}
+
+// Prochain début de rendez-vous après la minute `after`, ou -1.
+int nextMeetingStart(int after) {
+  int best = -1;
+  for (int x = ((after + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
+    if (meetingStartsAt(x)) {
+      best = x;
+      break;
+    }
+  for (int i = 0; i < day.meetingCount; i++) {
+    const int s = day.meetings[i].start;
+    if (s > after && (best < 0 || s < best) && meetingStartsAt(s)) best = s;
+  }
+  return best;
+}
+
 std::vector<Preset> presets() {
   std::vector<Preset> out;
   Preset pomo{"pomodoro", L("Pomodoro", "Pomodoro"), String(cfg.pomoFocus) + "/" + cfg.pomoPause + " × " + cfg.pomoCycles, {}};
@@ -181,7 +233,7 @@ struct StandSlot {
 StandSlot standFor(int from, int to) {
   StandSlot r{0, -1, "aucun rendez-vous dans la fenêtre"};
   for (int m = ((from + 29) / 30) * 30; m <= to; m += 30) {
-    if (isSlot(m, Slot::Meeting) && !isSlot(m - 30, Slot::Meeting)) {
+    if (isSlot(m, Slot::Meeting) && (!isSlot(m - 30, Slot::Meeting) || meetingStartsAt(m))) {
       r.target = m;
       r.why = "avant le rendez-vous de " + hhmm(m);
       break;
@@ -277,13 +329,14 @@ void startFocusBlock(int from, int64_t at) {
   startTimer(p, at);
 }
 
-// Minuteur jaune de rendez-vous, prioritaire sur un minuteur en cours.
+// Minuteur jaune de rendez-vous, prioritaire sur un minuteur en cours, y compris le rendez-vous
+// précédent quand deux se suivent.
 void startMeeting(int from, int64_t at) {
-  Block b;
-  if (!blockAt(from, Slot::Meeting, b)) return;
+  const int end = meetingEnd(from);
+  if (end <= from) return;
   if (timer.active) logLine("Minuteur remplacé par le rendez-vous");
   timer.active = false;
-  startTimer({"meeting", L("Rendez-vous", "Meeting"), L("jusqu'à ", "until ") + hhmm(b.end), {{Kind::Meeting, (uint16_t)(b.end - from)}}}, at);
+  startTimer({"meeting", L("Rendez-vous", "Meeting"), L("jusqu'à ", "until ") + hhmm(end), {{Kind::Meeting, (uint16_t)(end - from)}}}, at);
 }
 
 void onNewDay(int key) {
@@ -291,6 +344,7 @@ void onNewDay(int key) {
   day.presence = Presence::Unknown;
   day.checkinAsked = false;
   day.standDone[0] = day.standDone[1] = false;
+  day.meetingCount = 0;
   defaultSlots();
   logLine("Nouvelle journée");
 }
@@ -354,8 +408,7 @@ void onMinute(int64_t t) {
   const int64_t minuteStart = t - (t % kMin);
   if (cfg.autoFocus && m % 30 == 0 && isSlot(m, Slot::Focus) && !isSlot(m - 30, Slot::Focus))
     startFocusBlock(m, minuteStart);
-  if (cfg.autoMeeting && m % 30 == 0 && isSlot(m, Slot::Meeting) && !isSlot(m - 30, Slot::Meeting))
-    startMeeting(m, minuteStart);
+  if (cfg.autoMeeting && meetingStartsAt(m)) startMeeting(m, minuteStart);
 
   const bool boundary = m % 60 == 0 || (cfg.prompt == PromptMode::HalfHour && m % 30 == 0);
   if (cfg.prompt != PromptMode::Never && boundary && !timer.active && dev.screen == Screen::Idle &&
@@ -651,6 +704,10 @@ void timerFace(float minutes, uint32_t c, float r, bool labels, uint64_t skip, f
   disc(C, C, r, color::kFace, alpha);
   const float m = constrain(minutes, 0.0f, 60.0f);
   if (m > 0) sector(-m / 60 * TAU, 0, r, c, alpha);
+  // Au-delà d'une heure (long rendez-vous), le disque reste plein et un anneau fin autour porte
+  // les minutes en plus ; il se vide jusqu'à l'heure restante, puis le secteur prend le relais.
+  const float extra = constrain(minutes - 60, 0.0f, 60.0f);
+  if (extra > 0) arc(-extra / 60 * TAU, 0, r + 4, 4, c, alpha);
   if (m > 0 && m < 60) {
     float ex, ey;
     pt(-m / 60 * TAU, r, ex, ey);
@@ -673,7 +730,10 @@ void seqBar(const std::vector<Phase> &phases, int current, float y, float w = 12
 String fmtRemain(int64_t ms) {
   const int64_t s = max<int64_t>(0, (ms + 999) / 1000);
   char b[12];
-  snprintf(b, sizeof(b), "%d:%02d", (int)(s / 60), (int)(s % 60));
+  // Une heure ou plus : heures et minutes (« 1h20 »), les secondes n'y apprendraient rien.
+  const int64_t min = (s + 59) / 60;
+  if (s >= 3600) snprintf(b, sizeof(b), "%dh%02d", (int)(min / 60), (int)(min % 60));
+  else snprintf(b, sizeof(b), "%d:%02d", (int)(s / 60), (int)(s % 60));
   return String(b);
 }
 
@@ -803,8 +863,8 @@ void drawIdle() {
   if (day.presence == Presence::Here) {
     for (int k = 0; k < 2; k++)
       if (!day.standDone[k]) consider(standPlan(k).at, L("Debout", "Stand"), color::kStand);
-    for (int x = ((m + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
-      if (isSlot(x, Slot::Meeting) && !isSlot(x - 30, Slot::Meeting)) { consider(x, L("Rendez-vous", "Meeting"), color::kMeeting); break; }
+    const int meeting = nextMeetingStart(m);
+    if (meeting >= 0) consider(meeting, L("Rendez-vous", "Meeting"), color::kMeeting);
     if (cfg.autoFocus)
       for (int x = ((m + 1 + 29) / 30) * 30; x < kDayStart + kSlots * 30; x += 30)
         if (isSlot(x, Slot::Focus) && !isSlot(x - 30, Slot::Focus)) { consider(x, L("Pomodoro", "Pomodoro"), cfg.focusColor); break; }
@@ -834,7 +894,8 @@ void drawIdle() {
 void drawCheckin(uint32_t t) {
   const float breathe = 0.5f + 0.5f * sinf(t / 900.0f);
   arc(0, TAU, 150, 2, cfg.focusColor, 0.25f + 0.2f * breathe);
-  txt(String(L("Bonjour ", "Morning, ")) + cfg.name, C, 104, &font_m30, color::kDim);
+  txt(cfg.name[0] ? String(L("Bonjour ", "Morning, ")) + cfg.name : String(L("Bonjour", "Good morning")), C, 104, &font_m30,
+      color::kDim);
   txt(L("Tu es là ?", "Are you in?"), C, 148, &font_sb50);
   disc(C, 224, 44, cfg.focusColor);
   txt(L("Oui", "Yes"), C, 225, &font_sb24, 0x141414);
@@ -1198,13 +1259,30 @@ void uiSetNet(NetState state, const char *portalName) {
   dev.portal = portalName ? portalName : "";
 }
 
-void uiApplyAgenda(const char *slots, int events) {
+void uiApplyAgenda(const char *slots, int events, const char *meetings) {
   int changed = 0;
   for (int i = 0; i < kSlots && slots[i]; i++) {
     const bool busy = slots[i] == 'm';
     if (busy && day.slots[i] != Slot::Meeting) day.slots[i] = Slot::Meeting, changed++;
     if (!busy && day.slots[i] == Slot::Meeting) day.slots[i] = Slot::Free, changed++;
   }
+  // « 660-720,720-780 » : début et fin de chaque rendez-vous, en minutes depuis minuit. Absent
+  // (app plus ancienne), la carte retombe sur les blocs de la couronne.
+  Meeting list[kMaxMeetings];
+  int n = 0;
+  for (const char *p = meetings ? meetings : ""; *p && n < kMaxMeetings;) {
+    char *e;
+    const long a = strtol(p, &e, 10);
+    if (e == p || *e != '-') break;
+    p = e + 1;
+    const long b = strtol(p, &e, 10);
+    if (e == p) break;
+    p = *e == ',' ? e + 1 : e;
+    if (a >= 0 && b > a && b <= 24 * 60) list[n++] = {(uint16_t)a, (uint16_t)b};
+  }
+  if (n != day.meetingCount || memcmp(list, day.meetings, n * sizeof(Meeting)) != 0) changed++;
+  memcpy(day.meetings, list, n * sizeof(Meeting));
+  day.meetingCount = n;
   if (changed) {
     logLine(String("Agenda : ") + events + " rendez-vous, " + changed + " créneaux mis à jour");
     dev.dirty = true;
@@ -1218,6 +1296,9 @@ void uiUpdate() {
   }
   const int64_t now = nowMs();
   const int64_t minute = now / kMin;
+  // Le minuteur qui finit à cette minute se termine avant les lancements automatiques : un
+  // rendez-vous ou un créneau focus qui suit immédiatement peut alors partir.
+  tickTimer();
   if (dev.lastMinute < 0) {
     // Premier passage après la mise à l'heure : la journée commence ici.
     day.key = dayKey(now);
@@ -1227,7 +1308,6 @@ void uiUpdate() {
     dev.lastMinute = minute;
     onMinute(now);
   }
-  tickTimer();
   if (dev.screen == Screen::Done && millis() - dev.doneSince >= kDoneShowMs) go(Screen::Idle);
 
   // Décalage de 2 px toutes les cinq minutes pour ménager l'AMOLED.

@@ -74,12 +74,12 @@ final class AppModel: ObservableObject {
         guard let device = pairedDevice else { status = .searching; return }
         guard let key = Keychain.load(deviceID: paired.id) else { status = .needsPairing; return }
         guard calendar.access == .granted else { status = .failed(String(localized: "Calendar access is off.")); return }
-        let (slots, events) = calendar.todaySlots()
+        let (slots, meetings, events) = calendar.todaySlots()
         let day = DateFormatter()
         day.calendar = Calendar(identifier: .gregorian)
         day.dateFormat = "yyyy-MM-dd"
         let payload: [String: Any] = [
-            "date": day.string(from: Date()), "slots": slots, "events": events,
+            "date": day.string(from: Date()), "slots": slots, "meetings": meetings, "events": events,
             "ts": Int64(Date().timeIntervalSince1970 * 1000),
         ]
         status = .syncing

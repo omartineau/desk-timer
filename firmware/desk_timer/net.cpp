@@ -89,7 +89,8 @@ void handlePairStatus() {
   sendJson(200, String("{\"state\":\"") + kStates[(int)pairingState(clientPub)] + "\"}");
 }
 
-// Agenda chiffré : {"date":"2026-11-25","slots":"…24 lettres…","events":3,"ts":…}
+// Agenda chiffré : {"date":"2026-11-25","slots":"…24 lettres…","meetings":"660-720,720-780",
+// "events":3,"ts":…}
 void handleAgenda() {
   String plain;
   switch (openAgenda(server.arg("plain"), plain)) {
@@ -107,7 +108,7 @@ void handleAgenda() {
   if (jsonString(plain, "date") != today || slots.length() != kSlots) return sendJson(409, "{\"error\":\"date\"}");
   const int k = plain.indexOf("\"events\"");
   const int events = k < 0 ? 0 : atoi(plain.c_str() + plain.indexOf(':', k) + 1);
-  uiApplyAgenda(slots.c_str(), events);
+  uiApplyAgenda(slots.c_str(), events, jsonString(plain, "meetings").c_str());
   sendJson(200, "{\"ok\":true}");
 }
 

@@ -55,10 +55,13 @@ code   = SHA-256("desk-timer code v1" || secret || pub Mac || pub carte)[0..4] m
 envoi  = AES-256-GCM, nonce 12 octets, données associées "desk-timer agenda v1"
 ```
 
-Le texte chiffré est `{"date","slots","events","ts"}` : 24 lettres pour les demi-heures de 8 h à
-20 h (`m` occupé, `.` libre), le nombre de rendez-vous et un horodatage en millisecondes. La carte
-refuse un horodatage plus ancien que le dernier accepté ou éloigné de plus de dix minutes de son
-heure.
+Le texte chiffré est `{"date","slots","meetings","events","ts"}` : 24 lettres pour les demi-heures
+de 8 h à 20 h (`m` occupé, `.` libre), qui colorent la couronne ; les rendez-vous exacts, en
+minutes depuis minuit (`"660-720,720-780"`), qui lancent chaque minuteur à la bonne minute et
+gardent distincts deux rendez-vous qui se suivent ; le nombre de rendez-vous et un horodatage en
+millisecondes. Sans `meetings` (app plus ancienne), la carte prend chaque bloc jaune de la couronne
+pour un seul rendez-vous. La carte refuse un horodatage plus ancien que le dernier accepté ou
+éloigné de plus de dix minutes de son heure.
 
 ## Traductions et polices
 

@@ -11,7 +11,7 @@
 "No answer from the timer. Try again." = "El temporizador no respondió. Inténtalo de nuevo.";
 "No timer found on this network. Check that it is on the same Wi-Fi as this Mac." = "No hay ningún temporizador en esta red. Comprueba que esté en la misma Wi-Fi que este Mac.";
 "Not paired yet" = "Aún sin emparejar";
-"Only busy half hours between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "Solo se envían las medias horas ocupadas entre las 8 y las 20, cifradas con una clave compartida únicamente con tu temporizador. Sin títulos, nombres ni asistentes. Nada en este Mac escucha la red.";
+"Only the start and end times of your meetings between 8 am and 8 pm are sent, encrypted with a key shared with your timer alone. No titles, no names, no attendees. Nothing on this Mac listens to the network." = "Solo se envían las horas de inicio y fin de tus reuniones entre las 8 y las 20, cifradas con una clave compartida únicamente con tu temporizador. Sin títulos, nombres ni asistentes. Nada en este Mac escucha la red.";
 "Open System Settings" = "Abrir Ajustes del Sistema";
 "Open at login" = "Abrir al iniciar sesión";
 "Pair" = "Emparejar";
