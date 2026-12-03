@@ -31,6 +31,10 @@ Para montar el tuyo: [instalación paso a paso](#instalación).
 
 ## Un día con el temporizador
 
+<a href="docs/desk_timer/en/demo.mp4"><img src="docs/desk_timer/en/demo.gif" alt="Demostración de un minuto: un día típico con el temporizador"></a>
+
+[Ver la demostración de un minuto, con sonido (subtítulos en inglés)](docs/desk_timer/en/demo.mp4).
+
 | | | |
 | --- | --- | --- |
 | <img src="docs/desk_timer/es/checkin.png" width="220"> | <img src="docs/desk_timer/es/day.png" width="220"> | <img src="docs/desk_timer/es/pomodoro.png" width="220"> |
@@ -258,7 +262,7 @@ temporizador.
 ```sh
 ./scripts/simulate-desk-timer.sh                 # un día típico, una imagen por paso
 ./scripts/desk-timer-screenshots.sh              # capturas e ilustraciones en docs/, seis idiomas
-./scripts/desk-timer-video.sh                    # vídeo de demostración en inglés, 1920 × 1080
+./scripts/desk-timer-video.sh                    # vídeo de demostración en inglés, 1920 × 1080, y su vista previa
 python3 tools/desk_timer_i18n.py                 # cadenas sin traducir
 ```
 

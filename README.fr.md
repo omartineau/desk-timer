@@ -30,6 +30,10 @@ Pour le monter chez soi : [installation pas à pas](#installation).
 
 ## Une journée avec le minuteur
 
+<a href="docs/desk_timer/en/demo.mp4"><img src="docs/desk_timer/en/demo.gif" alt="Démonstration d'une minute : une journée type sur le minuteur"></a>
+
+[Voir la démonstration d'une minute, avec le son (légendes en anglais)](docs/desk_timer/en/demo.mp4).
+
 | | | |
 | --- | --- | --- |
 | <img src="docs/desk_timer/fr/checkin.png" width="220"> | <img src="docs/desk_timer/fr/day.png" width="220"> | <img src="docs/desk_timer/fr/pomodoro.png" width="220"> |
@@ -257,7 +261,7 @@ choix du minuteur.
 ```sh
 ./scripts/simulate-desk-timer.sh                 # une journée type, une image par étape
 ./scripts/desk-timer-screenshots.sh              # copies d'écran et illustrations de docs/, six langues
-./scripts/desk-timer-video.sh                    # vidéo de démonstration en anglais, 1920 × 1080
+./scripts/desk-timer-video.sh                    # vidéo de démonstration en anglais, 1920 × 1080, et son aperçu
 python3 tools/desk_timer_i18n.py                 # textes sans traduction
 ```
 

@@ -21,6 +21,10 @@
 
 ## タイマーと過ごす 1 日
 
+<a href="docs/desk_timer/en/demo.mp4"><img src="docs/desk_timer/en/demo.gif" alt="1 分間のデモ：タイマーと過ごす典型的な 1 日"></a>
+
+[音声付きの 1 分間デモを見る（英語字幕）](docs/desk_timer/en/demo.mp4).
+
 | | | |
 | --- | --- | --- |
 | <img src="docs/desk_timer/ja/checkin.png" width="220"> | <img src="docs/desk_timer/ja/day.png" width="220"> | <img src="docs/desk_timer/ja/pomodoro.png" width="220"> |
@@ -206,7 +210,7 @@ Key2 は使っていません。電源管理につながっていて、長押し
 ```sh
 ./scripts/simulate-desk-timer.sh                 # 典型的な 1 日、ステップごとに画像 1 枚
 ./scripts/desk-timer-screenshots.sh              # docs/ のスクリーンショットとイラスト、6 言語
-./scripts/desk-timer-video.sh                    # 英語のデモ動画、1920 × 1080
+./scripts/desk-timer-video.sh                    # 英語のデモ動画、1920 × 1080、とそのプレビュー
 python3 tools/desk_timer_i18n.py                 # 未翻訳の文字列
 ```
 
