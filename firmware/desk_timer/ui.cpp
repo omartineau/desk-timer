@@ -148,6 +148,8 @@ struct {
   int64_t lastMinute = -1;  // dernière minute traitée, en minutes depuis 1970
   int64_t awakeUntil = 0;   // la nuit, un toucher garde le cadran allumé jusque-là
   bool dirty = true;
+  bool press = false;        // une zone tactile est surlignée
+  uint32_t pressUntil = 0;   // 0 : doigt encore posé ; sinon fin du court éclat après le relâcher
   bool pairing = false;  // écran d'appairage par-dessus tout le reste
   uint32_t pairCode = 0;
   String pairName;
@@ -269,6 +271,7 @@ uint32_t phaseColor(Kind k) {
 }
 
 void go(Screen s) {
+  dev.press = false;  // le nouvel écran est entièrement redessiné
   dev.screen = s;
   dev.menuOpen = false;
   dev.dirty = true;
@@ -565,7 +568,8 @@ void poly(const float *xy, int n, uint32_t c, float alpha = 1) {
   for (int i = 0; i < n && i < 8; i++) pts[i] = {PX(xy[2 * i]), PY(xy[2 * i + 1])};
   lv_draw_polygon(ctx, &d, pts, n);
 }
-void roundRect(float x, float y, float w, float h, float r, uint32_t c, float alpha = 1, bool outline = false) {
+void roundRect(float x, float y, float w, float h, float r, uint32_t c, float alpha = 1, bool outline = false,
+               float border = 1.5f) {
   if (!ctx) return;
   lv_draw_rect_dsc_t d;
   lv_draw_rect_dsc_init(&d);
@@ -573,7 +577,7 @@ void roundRect(float x, float y, float w, float h, float r, uint32_t c, float al
   if (outline) {
     d.bg_opa = LV_OPA_TRANSP;
     d.border_color = col(c);
-    d.border_width = max<lv_coord_t>(1, px(1.5f));
+    d.border_width = max<lv_coord_t>(1, px(border));
     d.border_opa = opa(alpha);
   } else {
     d.bg_color = col(c);
@@ -1156,6 +1160,8 @@ bool standCardVisible() {
          (!timer.active || dev.standOpen);
 }
 
+void drawPress();  // plus bas, avec les zones tactiles
+
 void drawScreen(uint32_t t) {
   if (dev.net != NetState::Ready) {
     drawNet();
@@ -1181,6 +1187,7 @@ void drawScreen(uint32_t t) {
     }
   }
   standOverlay(t);
+  drawPress();
 }
 
 void drawEvent(lv_event_t *e) {
@@ -1195,27 +1202,67 @@ void layoutPass() {
   drawScreen(millis());
 }
 
-bool hitTest(float x, float y) {
-  for (int i = (int)hits.size() - 1; i >= 0; i--) {
-    const Hit &h = hits[i];
-    bool ok = false;
-    if (h.type == 0) ok = x >= h.a && x <= h.a + h.c && y >= h.b && y <= h.b + h.d;
-    else if (h.type == 1) ok = hypotf(x - h.a, y - h.b) <= h.c;
-    else {
-      const float d = hypotf(x - C, y - C);
-      float a = atan2f(x - C, -(y - C));
-      if (a < 0) a += TAU;
-      const float a0 = fmodf(h.c, TAU), a1 = a0 + (h.d - h.c);
-      ok = d >= h.a && d <= h.b && ((a >= a0 && a < a1) || (a + TAU >= a0 && a + TAU < a1));
+bool contains(const Hit &h, float x, float y, float slop = 0) {
+  if (h.type == 0) return x >= h.a - slop && x <= h.a + h.c + slop && y >= h.b - slop && y <= h.b + h.d + slop;
+  if (h.type == 1) return hypotf(x - h.a, y - h.b) <= h.c + slop;
+  const float d = hypotf(x - C, y - C);
+  float a = atan2f(x - C, -(y - C));
+  if (a < 0) a += TAU;
+  const float a0 = fmodf(h.c, TAU), a1 = a0 + (h.d - h.c);
+  return d >= h.a - slop && d <= h.b + slop && ((a >= a0 && a < a1) || (a + TAU >= a0 && a + TAU < a1));
+}
+
+int findHit(float x, float y) {
+  for (int i = (int)hits.size() - 1; i >= 0; i--)
+    if (contains(hits[i], x, y)) return i;
+  return -1;
+}
+
+// --- Retour visuel : la zone sous le doigt s'éclaire, et seule cette zone est redessinée -------
+
+Hit pressHit;
+
+// Une zone qui couvre presque tout l'écran (toucher pour ouvrir un menu) n'est pas surlignée :
+// l'écran qui s'ouvre suffit comme réponse.
+bool pressShown(const Hit &h) { return !(h.type == 1 && h.c >= 100); }
+
+void invalidateLogical(float x1, float y1, float x2, float y2) {
+  if (!canvasObj) return;
+  lv_area_t a{(lv_coord_t)max(0, PX(x1) - 3), (lv_coord_t)max(0, PY(y1) - 3), (lv_coord_t)min(465, PX(x2) + 3),
+              (lv_coord_t)min(465, PY(y2) + 3)};
+  lv_obj_invalidate_area(canvasObj, &a);
+}
+
+void invalidateHit(const Hit &h) {
+  // Marge de 5 : le contour d'appui dépasse la zone de 3 unités.
+  if (h.type == 0) return invalidateLogical(h.a - 5, h.b - 5, h.a + h.c + 5, h.b + h.d + 5);
+  if (h.type == 1) return invalidateLogical(h.a - h.c - 3, h.b - h.c - 3, h.a + h.c + 3, h.b + h.c + 3);
+  float x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  for (float a : {h.c, (h.c + h.d) / 2, h.d})
+    for (float r : {h.a, h.b}) {
+      float x, y;
+      pt(a, r, x, y);
+      x1 = min(x1, x), y1 = min(y1, y), x2 = max(x2, x), y2 = max(y2, y);
     }
-    if (ok) {
-      auto fn = h.fn;  // la fonction peut vider la liste
-      fn();
-      dev.dirty = true;
-      return true;
-    }
+  invalidateLogical(x1, y1, x2, y2);
+}
+
+void drawPress() {
+  if (!dev.press || !pressShown(pressHit)) return;
+  const Hit &h = pressHit;
+  // Voile clair (visible sur fond sombre) et contour de la couleur du focus (visible sur un
+  // bouton clair), pour qu'un appui se voie quel que soit le bouton.
+  const uint32_t ring = cfg.focusColor;
+  if (h.type == 0) {
+    const float r = min(h.c, h.d) / 2;
+    roundRect(h.a, h.b, h.c, h.d, r, 0xffffff, 0.18f);
+    roundRect(h.a - 3, h.b - 3, h.c + 6, h.d + 6, r + 3, ring, 1, true, 3);
+  } else if (h.type == 1) {
+    disc(h.a, h.b, h.c - 3, 0xffffff, 0.18f);
+    arcAt(h.a, h.b, 0, TAU, h.c - 1, 3, ring);
+  } else {
+    arc(h.c, h.d, (h.a + h.b) / 2, h.b - h.a, 0xffffff, 0.45f);
   }
-  return false;
 }
 
 int dialMinutes(float x, float y) {
@@ -1228,6 +1275,7 @@ int dialMinutes(float x, float y) {
 
 // Rafraîchissement : vite pendant une animation, à la seconde pendant un minuteur.
 uint32_t lastInvalidate = 0;
+float lastEdge = NAN;  // angle du bord du secteur au dernier dessin du minuteur
 int lastShiftSlot = -1;
 
 }  // namespace
@@ -1352,41 +1400,99 @@ void uiUpdate() {
     dev.dirty = true;
   }
 
-  const uint32_t period = uiAnimating() ? 40 : timer.active ? 1000 : 60000;
-  if (dev.dirty || millis() - lastInvalidate >= period) {
+  // Fin du court éclat laissé sur un bouton dont l'action ne change pas d'écran.
+  if (dev.press && dev.pressUntil && millis() >= dev.pressUntil) {
+    dev.press = false;
+    invalidateHit(pressHit);
+  }
+
+  // Rafraîchissement : tout l'écran après un changement, 10 images/s pendant une animation, et
+  // chaque seconde pendant un minuteur, seulement le centre et le bord du secteur qui avance.
+  const bool runningOnly = timer.active && dev.screen == Screen::Running && !dev.menuOpen && !standCardVisible() &&
+                           !dev.pairing;
+  const uint32_t since = millis() - lastInvalidate;
+  if (dev.dirty || (uiAnimating() && since >= 100) || (!timer.active && since >= 60000) ||
+      (timer.active && !runningOnly && !dev.menuOpen && since >= 1000) || (runningOnly && isnan(lastEdge) && since >= 1000)) {
     lv_obj_invalidate(canvasObj);
     lastInvalidate = millis();
     dev.dirty = false;
+    lastEdge = runningOnly ? -constrain(phaseRemaining() / (float)kMin, 0.0f, 60.0f) / 60 * TAU : NAN;
+  } else if (runningOnly && since >= 1000) {
+    const float edge = -constrain(phaseRemaining() / (float)kMin, 0.0f, 60.0f) / 60 * TAU;
+    invalidateLogical(C - 46, C - 46, C + 46, C + 46);
+    float xa, ya, xb, yb;
+    pt(lastEdge, 120, xa, ya);
+    pt(edge, 120, xb, yb);
+    invalidateLogical(min(C, min(xa, xb)), min(C, min(ya, yb)), max(C, max(xa, xb)), max(C, max(ya, yb)));
+    lastEdge = edge;
+    lastInvalidate = millis();
   }
 }
 
+// Appui : la zone sous le doigt s'éclaire aussitôt ; l'action part au relâcher, sauf si le doigt
+// a glissé hors de la zone entre-temps.
 void uiTouch(bool down, float x, float y) {
   static bool wasDown = false;
-  static float lastX = 0, lastY = 0;
-  if (dev.net != NetState::Ready) return;
+  if (dev.net != NetState::Ready) {
+    wasDown = false;
+    return;
+  }
   if (down) dev.awakeUntil = nowMs() + kAwakeMs;
   if (down && !wasDown) {
     const float d = hypotf(x - C, y - C);
     // Glisser sur le cadran (rayon 108 et ses graduations) règle la durée ; la croix, au-dessus,
     // reste un bouton.
-    if (dev.screen == Screen::Picker && !standCardVisible() && d > 50 && d < 128 && y < 280) {
+    if (dev.screen == Screen::Picker && !standCardVisible() && !dev.pairing && d > 50 && d < 128 && y < 280) {
       dev.dragging = true;
       dev.pickerIndex = 4;  // Libre
       dev.freeMin = dialMinutes(x, y);
+      dev.dirty = true;
+    } else {
+      layoutPass();
+      const int i = findHit(x, y);
+      if (dev.press) invalidateHit(pressHit);
+      dev.press = i >= 0;
+      if (dev.press) {
+        pressHit = hits[i];
+        dev.pressUntil = 0;
+        invalidateHit(pressHit);
+      }
     }
   } else if (down && dev.dragging) {
     dev.freeMin = dialMinutes(x, y);
     dev.dirty = true;
+  } else if (down && dev.press && !dev.pressUntil && !contains(pressHit, x, y, 14)) {
+    dev.press = false;  // doigt sorti de la zone : appui annulé
+    invalidateHit(pressHit);
   } else if (!down && wasDown) {
     if (dev.dragging) {
       dev.dragging = false;
-    } else {
-      layoutPass();
-      hitTest(lastX, lastY);
+    } else if (dev.press && !dev.pressUntil) {
+      dev.pressUntil = millis() + 160;
+      auto fn = pressHit.fn;  // l'action peut changer d'écran et vider les zones
+      fn();
+      dev.dirty = true;
     }
   }
-  if (down) lastX = x, lastY = y;
   wasDown = down;
+}
+
+bool renderLog = false;
+bool uiRenderLog() { return renderLog; }
+
+void uiDebugCommand(char c) {
+  switch (c) {
+    case 'i': timer.active = false; stand.active = false; go(Screen::Idle); break;
+    case 'd': go(Screen::Plan); break;
+    case 'p': go(Screen::Picker); break;
+    case 'r': { auto l = presets(); startTimer(l[0]); break; }
+    case 'm': if (timer.active) { go(Screen::Running); dev.menuOpen = true; } break;
+    case 's': stand = {true, 0, nowMs(), 0}; break;
+    case 'v': renderLog = !renderLog; Serial.printf("RENDER journal %s\n", renderLog ? "actif" : "coupé"); return;
+    default: return;
+  }
+  dev.dirty = true;
+  Serial.printf("DEBUG écran %c\n", c);
 }
 
 // Bouton Key1 : l'action évidente de l'écran affiché.

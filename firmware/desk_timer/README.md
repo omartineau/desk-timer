@@ -99,6 +99,21 @@ Mac, plays a typical day and saves one PNG per step. It also produces the screen
 `tools/desk_timer_sim/video.cpp`). The anti burn-in shift is turned off there so images stay
 stable.
 
+## Responsiveness and diagnostics
+
+- Touch is read by a separate task (core 0, every 10 ms) that asks the controller for the finger
+  position. The CST9217 only signals a touch with a short pulse on INT: testing that pin missed
+  short taps. Events go through a queue, so none is lost while the screen is drawing.
+- A button lights up as soon as it is pressed (light veil and an outline in the focus colour); the
+  action runs on release, and is cancelled if the finger leaves the area.
+- The USB log never blocks (`Serial.setTxTimeoutMs(0)`). Without it, a board plugged into a Mac
+  that does not read the port waited up to 2 s on every line written.
+- A running timer only redraws its centre and the moving edge of the sector each second: about
+  22 ms, against 110 to 170 ms for a full screen.
+
+Commands sent on the serial port (115,200 baud): `i` watch face, `d` my day, `p` timer picker,
+`r` pomodoro, `m` timer menu, `s` stand-up reminder, `v` duration of each refresh.
+
 ## To check on the board
 
 - smooth drawing during animations (pulse, comet);

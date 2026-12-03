@@ -193,6 +193,13 @@ int main(int argc, char **argv) {
   snap("checkin");
   tap(180, 224);  // Oui
   snap("day");
+  dt::uiTouch(true, 180, 240);  // doigt posé sur « C'est parti » : le bouton s'éclaire
+  pump(40);
+  snap("press");
+  dt::uiTouch(true, 180, 330);  // le doigt glisse hors du bouton : l'appui est annulé
+  pump(40);
+  dt::uiTouch(false, 180, 330);
+  pump(80);
   tap(180, 240);  // C'est parti → pomodoro du créneau 9 h – 10 h
   snap("pomodoro_start");
   at("09:12:00");
