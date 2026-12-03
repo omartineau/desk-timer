@@ -70,6 +70,10 @@ void beginDisplay() {
   // par LVGL, la dalle CO5300 n'offrant pas de miroir matériel fiable.
   dispDrv.sw_rotate = 1;
   dispDrv.rotated = LV_DISP_ROT_180;
+  // Diagnostic : durée de chaque rafraîchissement de l'écran.
+  dispDrv.monitor_cb = [](lv_disp_drv_t *, uint32_t ms, uint32_t px) {
+    if (dt::uiRenderLog()) Serial.printf("RENDER %u ms %u px\n", ms, px);
+  };
   lv_disp_drv_register(&dispDrv);
 }
 
@@ -85,16 +89,46 @@ void beginTouch() {
   }
 }
 
+// Tactile lu par une tâche à part, sur le cœur 0, toutes les 10 ms : un appui n'est jamais perdu
+// pendant que l'écran se dessine. Le CST9217 n'annonce un doigt que par une brève impulsion sur
+// sa broche INT (pas un niveau tenu) : on interroge donc directement la position du doigt.
+struct TouchEvent {
+  bool down;
+  float x, y;
+};
+QueueHandle_t touchQueue = nullptr;
+
+void touchTask(void *) {
+  bool down = false;
+  int misses = 0;
+  float lx = 0, ly = 0;
+  for (;;) {
+    int16_t x[5], y[5];
+    if (touch.getPoint(x, y, 1) > 0) {
+      misses = 0;
+      // Même rotation de 180° que l'affichage.
+      const float nx = (LCD_WIDTH - 1 - x[0]) * kToLogical, ny = (LCD_HEIGHT - 1 - y[0]) * kToLogical;
+      const bool moved = fabsf(nx - lx) > 1.5f || fabsf(ny - ly) > 1.5f;
+      lx = nx, ly = ny;
+      if (!down || moved) {
+        TouchEvent e{true, lx, ly};
+        xQueueSend(touchQueue, &e, down ? 0 : pdMS_TO_TICKS(20));  // un glissé peut se perdre, pas un appui
+      }
+      down = true;
+    } else if (down && ++misses >= 3) {
+      // Trois lectures vides de suite (30 ms) avant de conclure au relâcher : une lecture manquée
+      // ne coupe pas un appui en deux.
+      down = false;
+      TouchEvent e{false, lx, ly};
+      xQueueSend(touchQueue, &e, pdMS_TO_TICKS(20));
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
 void pollTouch() {
-  static uint32_t last = 0;
-  if (!touchReady || millis() - last < 15) return;
-  last = millis();
-  int16_t x[5], y[5];
-  bool down = touch.isPressed();
-  if (down) down = touch.getPoint(x, y, touch.getSupportTouchPoint()) > 0;
-  // Même rotation de 180° pour le tactile.
-  const float lx = (LCD_WIDTH - 1 - x[0]) * kToLogical, ly = (LCD_HEIGHT - 1 - y[0]) * kToLogical;
-  dt::uiTouch(down, down ? lx : 0, down ? ly : 0);
+  TouchEvent e;
+  while (touchQueue && xQueueReceive(touchQueue, &e, 0) == pdTRUE) dt::uiTouch(e.down, e.x, e.y);
 }
 
 void pollButton() {
@@ -127,6 +161,9 @@ void updateBrightness() {
 
 void setup() {
   Serial.begin(115200);
+  // Carte branchée sur un Mac qui ne lit pas le port : sans ce réglage, chaque ligne du journal
+  // attend jusqu'à 2 s que quelqu'un la lise, et l'écran se fige d'autant. Mieux vaut la perdre.
+  Serial.setTxTimeoutMs(0);
   Serial.println("DESK_TIMER_BOOT");
   dt::loadSettings();
   dt::pairingBegin();
@@ -137,10 +174,13 @@ void setup() {
   dt::uiBegin(lv_scr_act());
   if (!dt::audioBegin()) Serial.println("AUDIO indisponible, le minuteur reste muet");
   dt::netBegin();
+  touchQueue = xQueueCreate(32, sizeof(TouchEvent));
+  if (touchReady) xTaskCreatePinnedToCore(touchTask, "touch", 3072, nullptr, 2, nullptr, 0);
   Serial.printf("DESK_TIMER_READY heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 }
 
 void loop() {
+  while (Serial.available()) dt::uiDebugCommand((char)Serial.read());
   dt::netLoop();
   pollTouch();
   pollButton();

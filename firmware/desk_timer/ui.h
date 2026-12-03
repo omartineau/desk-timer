@@ -11,6 +11,10 @@ void uiBegin(lv_obj_t *screen);
 void uiUpdate();
 void uiTouch(bool down, float x, float y);
 void uiButton();
+// Commandes série de diagnostic : i cadran, d journée, p choix, r pomodoro, m menu, s rappel debout,
+// v durée de chaque rafraîchissement.
+void uiDebugCommand(char c);
+bool uiRenderLog();
 void uiSetNet(NetState state, const char *portalName);
 // Agenda reçu de l'app Mac : 24 lettres (« m » occupé, « . » libre) et, si l'app les envoie, les
 // rendez-vous exacts sous la forme « 660-720,720-780 » (minutes depuis minuit).

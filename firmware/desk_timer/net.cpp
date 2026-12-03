@@ -463,6 +463,7 @@ void netBegin() {
   snprintf(portalName, sizeof(portalName), L("Minuteur-%04X", "DeskTimer-%04X"), (unsigned)(ESP.getEfuseMac() & 0xFFFF));
   WiFi.mode(WIFI_STA);
   wm.setConfigPortalBlocking(false);
+  wm.setDebugOutput(false);  // le journal de WiFiManager est bavard et passe par l'USB
   wm.setTitle(L("Minuteur de bureau", "Desk timer"));
   wm.setConnectTimeout(20);
   if (wm.autoConnect(portalName)) {
