@@ -21,6 +21,10 @@
 
 ## 计时器陪伴的一天
 
+<a href="docs/desk_timer/en/demo.mp4"><img src="docs/desk_timer/en/demo.gif" alt="一分钟演示：计时器陪伴的典型一天"></a>
+
+[观看一分钟有声演示（英文字幕）](docs/desk_timer/en/demo.mp4).
+
 | | | |
 | --- | --- | --- |
 | <img src="docs/desk_timer/zh/checkin.png" width="220"> | <img src="docs/desk_timer/zh/day.png" width="220"> | <img src="docs/desk_timer/zh/pomodoro.png" width="220"> |
@@ -206,7 +210,7 @@ Key2 没有使用：它连接的是电源管理，长按会关闭开发板。在
 ```sh
 ./scripts/simulate-desk-timer.sh                 # 典型的一天，每一步一张图
 ./scripts/desk-timer-screenshots.sh              # 生成 docs/ 中的截图和插图，六种语言
-./scripts/desk-timer-video.sh                    # 英文演示视频，1920 × 1080
+./scripts/desk-timer-video.sh                    # 英文演示视频，1920 × 1080，及其预览动图
 python3 tools/desk_timer_i18n.py                 # 未翻译的字符串
 ```
 

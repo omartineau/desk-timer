@@ -29,6 +29,10 @@ To build your own: [step-by-step installation](#installation).
 
 ## A day with the timer
 
+<a href="docs/desk_timer/en/demo.mp4"><img src="docs/desk_timer/en/demo.gif" alt="One-minute demo: a typical day on the timer"></a>
+
+[Watch the one-minute demo with sound](docs/desk_timer/en/demo.mp4).
+
 | | | |
 | --- | --- | --- |
 | <img src="docs/desk_timer/en/checkin.png" width="220"> | <img src="docs/desk_timer/en/day.png" width="220"> | <img src="docs/desk_timer/en/pomodoro.png" width="220"> |
@@ -247,7 +251,7 @@ watch face, the **sunrise** opens *My day* and the **small timer** opens the tim
 ```sh
 ./scripts/simulate-desk-timer.sh                 # a typical day, one image per step
 ./scripts/desk-timer-screenshots.sh              # screenshots and illustrations in docs/, six languages
-./scripts/desk-timer-video.sh                    # demo video in English, 1920 × 1080
+./scripts/desk-timer-video.sh                    # demo video in English, 1920 × 1080, and its README preview
 python3 tools/desk_timer_i18n.py                 # untranslated strings
 ```
 
